@@ -1,0 +1,199 @@
+package cl.nacho.orbita.poc.health
+
+import android.content.Context
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.HealthConnectFeatures
+import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.metadata.DataOrigin
+import androidx.health.connect.client.request.AggregateRequest
+import androidx.health.connect.client.request.ReadRecordsRequest
+import androidx.health.connect.client.time.TimeRangeFilter
+import cl.nacho.orbita.poc.storage.ArchivoLocalStore
+import cl.nacho.orbita.poc.util.JsonUtil
+import cl.nacho.orbita.poc.util.TiempoChile
+import java.time.Duration
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+
+/**
+ * Lee sesiones de ejercicio desde Health Connect filtrando exclusivamente
+ * las originadas por Samsung Health y guardándolas en archivos locales.
+ */
+object HealthSyncManager {
+
+    val PERMISOS_BASE: Set<String> = setOf(
+        HealthPermission.getReadPermission(ExerciseSessionRecord::class),
+        HealthPermission.getReadPermission(DistanceRecord::class)
+    )
+
+    data class EstadoHealthConnect(
+        val disponible: Boolean,
+        val mensaje: String,
+        val otorgados: Set<String>,
+        val requeridos: Set<String>,
+        val faltantes: Set<String>
+    )
+
+    data class ResultadoSync(
+        val ok: Boolean,
+        val samsungNuevos: Int,
+        val descartadosNuevos: Int,
+        val mensaje: String
+    )
+
+    fun permisosARequerir(client: HealthConnectClient): Set<String> {
+        val extras = mutableSetOf<String>()
+        if (client.features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND) ==
+            HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+        ) {
+            extras.add(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND)
+        }
+        if (client.features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY) ==
+            HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+        ) {
+            extras.add(HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY)
+        }
+        return PERMISOS_BASE + extras
+    }
+
+    suspend fun estadoPermisos(context: Context): EstadoHealthConnect {
+        val sdkStatus = HealthConnectClient.getSdkStatus(context)
+        if (sdkStatus != HealthConnectClient.SDK_AVAILABLE) {
+            val msg = if (sdkStatus == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED) {
+                "Health Connect requiere actualización"
+            } else {
+                "Health Connect no disponible en este equipo"
+            }
+            return EstadoHealthConnect(false, msg, emptySet(), PERMISOS_BASE, PERMISOS_BASE)
+        }
+
+        val client = HealthConnectClient.getOrCreate(context)
+        val requeridos = permisosARequerir(client)
+        val otorgados = client.permissionController.getGrantedPermissions()
+        val faltantes = requeridos - otorgados
+        val msg = if (faltantes.isEmpty()) "Todos los permisos otorgados" else "Faltan ${faltantes.size} permiso(s)"
+        return EstadoHealthConnect(true, msg, otorgados, requeridos, faltantes)
+    }
+
+    suspend fun sincronizar(
+        context: Context,
+        disparador: String,
+        horasAtras: Long = 48L
+    ): ResultadoSync {
+        val store = ArchivoLocalStore(context)
+        val ahora = Instant.now()
+        val inicio = ahora.minus(horasAtras, ChronoUnit.HOURS)
+
+        return try {
+            val sdkStatus = HealthConnectClient.getSdkStatus(context)
+            if (sdkStatus != HealthConnectClient.SDK_AVAILABLE) {
+                val msg = "Health Connect no disponible ($sdkStatus)"
+                registrarLog(store, disparador, 0, 0, false, msg)
+                store.registrarSyncHc(false, msg)
+                return ResultadoSync(false, 0, 0, msg)
+            }
+
+            val client = HealthConnectClient.getOrCreate(context)
+            val otorgados = client.permissionController.getGrantedPermissions()
+            if (!otorgados.containsAll(PERMISOS_BASE)) {
+                val msg = "Faltan permisos base de Health Connect (ejercicio/distancia)"
+                registrarLog(store, disparador, 0, 0, false, msg)
+                store.registrarSyncHc(false, msg)
+                return ResultadoSync(false, 0, 0, msg)
+            }
+
+            val request = ReadRecordsRequest(
+                recordType = ExerciseSessionRecord::class,
+                timeRangeFilter = TimeRangeFilter.between(inicio, ahora)
+            )
+            val response = client.readRecords(request)
+
+            var samsungNuevos = 0
+            var descartadosNuevos = 0
+
+            for (session in response.records) {
+                val origen = session.metadata.dataOrigin.packageName
+                val duracionSeg = Duration.between(session.startTime, session.endTime).seconds.coerceAtLeast(0L)
+                val huella = EntrenoFiltro.huellaEntreno(origen, session.startTime.epochSecond, duracionSeg)
+                val tipo = EntrenoFiltro.nombreTipoEjercicio(session.exerciseType)
+
+                if (EntrenoFiltro.esSamsungHealth(origen)) {
+                    var distanciaKm = 0.0
+                    if (session.endTime.isAfter(session.startTime)) {
+                        val agg = client.aggregate(
+                            AggregateRequest(
+                                metrics = setOf(DistanceRecord.DISTANCE_TOTAL),
+                                timeRangeFilter = TimeRangeFilter.between(session.startTime, session.endTime),
+                                dataOriginFilter = setOf(DataOrigin(EntrenoFiltro.ORIGEN_SAMSUNG_HEALTH))
+                            )
+                        )
+                        distanciaKm = (agg[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: 0.0) / 1000.0
+                    }
+
+                    val capturado = EntrenoFiltro.EntrenoCapturado(
+                        huella = huella,
+                        origen = origen,
+                        tipo = tipo,
+                        titulo = session.title ?: "",
+                        inicioCl = TiempoChile.instantAIso(session.startTime),
+                        finCl = TiempoChile.instantAIso(session.endTime),
+                        duracionMin = duracionSeg / 60L,
+                        distanciaKm = distanciaKm,
+                        capturadoCl = TiempoChile.instantAIso(ahora),
+                        retrasoMin = TiempoChile.minutosEntre(session.endTime, ahora)
+                    )
+                    if (store.guardarSiNoExistePorHuella(store.archivoEntrenos, huella, capturado.aJson())) {
+                        samsungNuevos++
+                    }
+                } else {
+                    val lineaDescarte = JsonUtil.objeto(
+                        "huella" to huella,
+                        "origen" to origen,
+                        "tipo" to tipo,
+                        "inicio_cl" to TiempoChile.instantAIso(session.startTime),
+                        "capturado_cl" to TiempoChile.instantAIso(ahora)
+                    )
+                    if (store.guardarSiNoExistePorHuella(store.archivoDescartados, huella, lineaDescarte)) {
+                        descartadosNuevos++
+                    }
+                }
+            }
+
+            val msg = "OK: +$samsungNuevos Samsung Health, +$descartadosNuevos descartados (de ${response.records.size} leídos)"
+            registrarLog(store, disparador, samsungNuevos, descartadosNuevos, true, "")
+            store.registrarSyncHc(true, msg)
+            ResultadoSync(true, samsungNuevos, descartadosNuevos, msg)
+        } catch (se: SecurityException) {
+            val msg = "Permiso denegado en segundo plano: ${se.message}"
+            registrarLog(store, disparador, 0, 0, false, msg)
+            store.registrarSyncHc(false, msg)
+            ResultadoSync(false, 0, 0, msg)
+        } catch (e: Exception) {
+            val msg = "Error sync HC: ${e.javaClass.simpleName}: ${e.message}"
+            registrarLog(store, disparador, 0, 0, false, msg)
+            store.registrarSyncHc(false, msg)
+            ResultadoSync(false, 0, 0, msg)
+        }
+    }
+
+    private fun registrarLog(
+        store: ArchivoLocalStore,
+        disparador: String,
+        samsungNuevos: Int,
+        descartadosNuevos: Int,
+        ok: Boolean,
+        error: String
+    ) {
+        val linea = JsonUtil.objeto(
+            "fecha_cl" to TiempoChile.ahoraIso(),
+            "disparador" to disparador,
+            "samsung_nuevos" to samsungNuevos,
+            "descartados_nuevos" to descartadosNuevos,
+            "ok" to ok,
+            "error" to error
+        )
+        store.agregarLinea(store.archivoWorkerLog, linea)
+    }
+}

@@ -1,2 +1,11 @@
 cerebro/Config.gs
 .DS_Store
+INFORME_FASE_*.md
+PROMPT_ANTIGRAVITY*.md
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/.idea/
+android/*.iml
+*.apk

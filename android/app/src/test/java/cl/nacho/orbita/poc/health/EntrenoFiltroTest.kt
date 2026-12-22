@@ -1,0 +1,32 @@
+package cl.nacho.orbita.poc.health
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class EntrenoFiltroTest {
+
+    @Test
+    fun soloAceptaSamsungHealth() {
+        assertTrue(EntrenoFiltro.esSamsungHealth("com.sec.android.app.shealth"))
+        assertFalse(EntrenoFiltro.esSamsungHealth("com.strava"))
+        assertFalse(EntrenoFiltro.esSamsungHealth("com.google.android.apps.fitness"))
+    }
+
+    @Test
+    fun huellaEsDeterministica() {
+        val h1 = EntrenoFiltro.huellaEntreno("com.sec.android.app.shealth", 1766320000L, 2400L)
+        val h2 = EntrenoFiltro.huellaEntreno("com.sec.android.app.shealth", 1766320000L, 2400L)
+        assertEquals(h1, h2)
+        assertEquals("com.sec.android.app.shealth|1766320000|2400", h1)
+    }
+
+    @Test
+    fun mapeaTiposPrincipales() {
+        assertEquals("Running", EntrenoFiltro.nombreTipoEjercicio(56))
+        assertEquals("Trekking", EntrenoFiltro.nombreTipoEjercicio(37))
+        assertEquals("Calistenia", EntrenoFiltro.nombreTipoEjercicio(10))
+        assertEquals("Otro (999)", EntrenoFiltro.nombreTipoEjercicio(999))
+    }
+}
