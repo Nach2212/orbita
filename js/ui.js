@@ -34,6 +34,18 @@
   const nivelDe = (co2) => co2 == null ? { id: 'off', nombre: 'Sin datos', consejo: '' } : NIVELES.find((n) => co2 < n.hasta);
   const DESCONECTADO_MS = 5 * 60e3;
 
+  function estadoAparato(a) {
+    const u = a.ultimo, off = !u || Date.now() - u.t > DESCONECTADO_MS;
+    return { u, off, nivel: nivelDe(off ? null : u.co2) };
+  }
+
+  // ---------- piezas que comparten las vistas ----------
+  const plata = (n) => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n || 0)).toLocaleString('es-CL');
+  const urgencia = (dias) => (dias == null ? '' : dias <= 2 ? 'lv-crit' : dias <= 7 ? 'lv-warn' : '');
+  // los enlaces vienen de la planilla: solo se aceptan http(s)
+  const enlace = (url, texto) => (/^https?:\/\//i.test(url || '') ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(texto)}</a>` : esc(texto));
+  const falta = (titulo, detalle) => `<section class="sec aviso"><h2>${esc(titulo)}</h2><p>${esc(detalle ? detalle[0].toUpperCase() + detalle.slice(1) : 'No llegaron datos')}.</p></section>`;
+
   // ---------- K-PLER: el mismo robot de la pantalla del ESP32 (render.cpp), pasado a SVG ----------
   // Coordenadas idénticas a drawKpler() del firmware (lienzo de 240 px). La cara cambia con el aire.
   function kpler(nivel) {
@@ -211,10 +223,12 @@
     const d = document.getElementById('dialogo');
     d.innerHTML = `<h2>${esc(titulo)}</h2>${html}<div class="botones"><button class="btn" value="no">${esc(no)}</button><button class="btn primario" value="si">${esc(si)}</button></div>`;
     return new Promise((ok) => {
-      d.querySelectorAll('button').forEach((b) => b.onclick = () => { d.close(); ok(b.value === 'si'); });
+      let resp = false;
+      d.querySelectorAll('button').forEach((b) => b.onclick = () => { resp = b.value === 'si'; d.close(); });
+      d.onclose = () => ok(resp);   // cerrar con Esc o "atrás" cuenta como no
       d.showModal();
     });
   }
 
-  window.OrbitaUI = { esc, hora, fechaLarga, hace, dentroDe, mismoDia, nivelDe, DESCONECTADO_MS, kpler, iconoClima, textoClima, consejoRopa, grafico, toast, confirmar };
+  window.OrbitaUI = { esc, hora, fechaLarga, hace, dentroDe, mismoDia, nivelDe, DESCONECTADO_MS, estadoAparato, plata, urgencia, enlace, falta, kpler, iconoClima, textoClima, consejoRopa, grafico, toast, confirmar };
 })();

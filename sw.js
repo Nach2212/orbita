@@ -1,7 +1,8 @@
 // ÓRBITA · service worker: guarda la "cáscara" de la app para que abra al instante y sin internet.
 // Los datos NO se guardan aquí (los guarda la app); el cerebro siempre se consulta en vivo.
-const VERSION = 'orbita-v4';
-const CASCARA = ['./', 'index.html', 'css/orbita.css', 'js/config.js', 'js/demo.js', 'js/api.js', 'js/ui.js', 'js/app.js',
+const VERSION = 'orbita-v5';
+const CASCARA = ['./', 'index.html', 'css/orbita.css', 'js/config.js', 'js/demo.js', 'js/api.js', 'js/ui.js', 'js/datos.js',
+  'js/vistas/hoy.js', 'js/vistas/casa.js', 'js/vistas/finanzas.js', 'js/vistas/proyectos.js', 'js/app.js',
   'icons/icon.svg', 'icons/icon-192.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
@@ -15,6 +16,7 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;   // cerebro, Google, fuentes: directo a la red
   // red primero (para ver siempre la última versión); si no hay internet, lo guardado
   e.respondWith(fetch(e.request).then((r) => {
-    const copia = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, copia)); return r;
+    if (r.ok) { const copia = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, copia)); }   // un 404 no reemplaza lo guardado
+    return r;
   }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('index.html'))));
 });

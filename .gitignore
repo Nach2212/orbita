@@ -1,9 +1,12 @@
 cerebro/Config.gs
 .DS_Store
 INFORME_FASE_*.md
+INFORME_PULIDO*.md
+capturas-pulido/
 PROMPT_ANTIGRAVITY*.md
 android/local.properties
 android/.gradle/
+android/.kotlin/
 android/build/
 android/app/build/
 android/.idea/
