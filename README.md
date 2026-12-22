@@ -3,7 +3,7 @@
 App web personal: casa (sensores y aparatos), y más adelante finanzas, deporte y proyectos, en un solo lugar.
 Funciona dentro y fuera de casa, se instala en el celular y solo entra tu cuenta de Google.
 
-- **Demo sin configurar nada:** abre `index.html?demo=1`
+- **Demo sin configurar nada:** `python -m http.server 8000` y abre `http://localhost:8000/?demo=1` (`?demo=completo` agrega prioridades y deporte)
 - **Diseño completo:** documento "Órbita · Documento de diseño"
 
 ## Cómo está armado
@@ -17,10 +17,16 @@ Aparatos ESP32 ──HTTP──> ThingSpeak <──── Cerebro (Apps Script) 
 | Carpeta | Qué es |
 | --- | --- |
 | `/` | La app (HTML + CSS + JS, sin compilar nada) |
-| `cerebro/` | Código del Apps Script. `Config.gs` (con tus claves) **nunca** se sube |
+| `js/vistas/` | Una vista por archivo: hoy, casa, finanzas, proyectos |
+| `js/datos.js` | Reglas sin pantalla: plazos, prioridades, qué proyecto está activo |
+| `pruebas/` | Tests: `node --test "pruebas/*.test.js"` |
+| `android/` | App de prueba, sin internet |
+| `cerebro/` | Código del Apps Script. `Config.gs` (con tus claves) **nunca** se sube. `cerebro/propuestas/` son cambios sin publicar |
 
 Nada de este repositorio es secreto: el Client ID de Google y la URL del cerebro son públicos por diseño;
 el cerebro rechaza a cualquiera que no sea tu cuenta.
+
+Al cambiar un archivo de la app, sube `VERSION` en `sw.js`.
 
 ---
 

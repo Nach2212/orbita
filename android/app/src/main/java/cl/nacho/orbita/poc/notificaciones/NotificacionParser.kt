@@ -63,7 +63,8 @@ object NotificacionParser {
     private val REGEX_CUENTA_LARGA = Regex("""(?i)\bcuenta\s*(?:n[°º#]?|corriente|vista|rut)?\s*:?\s*[\d.\-]{6,20}""")
     private val REGEX_MONTO_CLP = Regex("""(?i)(?:\$\s*|CLP\$?\s*)(\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2})?""")
     private val REGEX_MONTO_PESOS = Regex("""(?i)(\d{1,3}(?:\.\d{3})+|\d+)\s*pesos\b""")
-    private val REGEX_OTP_6 = Regex("""(?i)\b(?:codigo|clave|token|pin|autoriza\w*)\b[^0-9]{0,20}\b\d{4,8}\b""")
+    // Un número con $, CLP o "pesos" es un monto ("compra autorizada por $4990"), no una clave.
+    private val REGEX_OTP_6 = Regex("""(?i)\b(?:codigo|clave|token|pin|autoriza\w*)\b[^0-9$]{0,20}(?<!clp\s)\b\d{4,8}\b(?!\s*pesos)""")
 
     fun cuentaDePaquete(paquete: String): String? {
         val p = paquete.lowercase()

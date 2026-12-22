@@ -1,0 +1,147 @@
+package cl.nacho.orbita.poc.ui
+
+import android.graphics.Color
+import android.graphics.Typeface
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+
+/** Mismos colores que la PWA (css/orbita.css). El color solo avisa o indica que algo se toca. */
+object Colores {
+    val fondo = Color.parseColor("#030712")
+    val linea = Color.parseColor("#1F2937")
+    val texto = Color.parseColor("#F1F5F9")
+    val tenue = Color.parseColor("#94A3B8")
+    val accion = Color.parseColor("#22D3EE")
+    val aviso = Color.parseColor("#FBBF24")
+}
+
+/** Fila "nombre ... valor". Si tiene acción, se toca entera. */
+class Fila(val vista: View, private val valor: TextView) {
+    fun poner(texto: String, aviso: Boolean = false) {
+        valor.text = texto
+        valor.setTextColor(if (aviso) Colores.aviso else Colores.tenue)
+    }
+}
+
+/** Arma una pantalla simple en una columna: títulos, filas y texto, sin cajas. */
+class Pantalla(private val act: AppCompatActivity) {
+
+    private val columna = LinearLayout(act).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(20), dp(24), dp(20), dp(32))
+    }
+
+    private fun dp(n: Int): Int = (n * act.resources.displayMetrics.density).toInt()
+
+    fun mostrar() {
+        val scroll = ScrollView(act).apply {
+            setBackgroundColor(Colores.fondo)
+            clipToPadding = false
+            addView(columna)
+        }
+        // Desde Android 15 la app dibuja bajo las barras del sistema: hay que dejarles espacio.
+        ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, insets ->
+            val b = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            v.setPadding(b.left, b.top, b.right, b.bottom)
+            insets
+        }
+        act.setContentView(scroll)
+        WindowCompat.getInsetsController(act.window, scroll).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
+    }
+
+    fun titulo(texto: String) {
+        texto(texto, 24f, Colores.texto).apply {
+            typeface = Typeface.DEFAULT_BOLD
+            marcarTitulo(this)
+        }
+    }
+
+    fun seccion(texto: String) {
+        texto(texto, 17f, Colores.texto, arriba = 32).apply {
+            typeface = Typeface.DEFAULT_BOLD
+            marcarTitulo(this)
+        }
+        columna.addView(View(act).apply {
+            setBackgroundColor(Colores.linea)
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(1)).apply {
+                topMargin = dp(8)
+                bottomMargin = dp(4)
+            }
+        })
+    }
+
+    fun texto(
+        texto: String = "",
+        sp: Float = 14f,
+        color: Int = Colores.tenue,
+        arriba: Int = 8
+    ): TextView = TextView(act).apply {
+        text = texto
+        textSize = sp
+        setTextColor(color)
+        setLineSpacing(0f, 1.2f)
+        layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(arriba) }
+        columna.addView(this)
+    }
+
+    fun fila(nombre: String, accion: (() -> Unit)? = null): Fila {
+        val izquierda = TextView(act).apply {
+            text = nombre
+            textSize = 15f
+            setTextColor(Colores.texto)
+            layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+        }
+        val derecha = TextView(act).apply {
+            textSize = 15f
+            gravity = Gravity.END
+            setTextColor(Colores.tenue)
+            layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(16) }
+        }
+        val fila = LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(if (accion != null) 48 else 36)
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
+            addView(izquierda)
+            addView(derecha)
+            if (accion != null) tocable(this, accion)
+        }
+        columna.addView(fila)
+        return Fila(fila, derecha)
+    }
+
+    /** Acción en texto cian, con el alto mínimo para el dedo. */
+    fun accion(texto: String, alTocar: () -> Unit): TextView = texto(texto, 15f, Colores.accion).apply {
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER_VERTICAL
+        minHeight = dp(48)
+        tocable(this, alTocar)
+    }
+
+    private fun tocable(v: View, alTocar: () -> Unit) {
+        val fondo = TypedValue()
+        act.theme.resolveAttribute(android.R.attr.selectableItemBackground, fondo, true)
+        v.setBackgroundResource(fondo.resourceId)
+        v.isFocusable = true
+        v.setOnClickListener { alTocar() }
+    }
+
+    private fun marcarTitulo(v: TextView) {
+        v.isAccessibilityHeading = true
+    }
+}

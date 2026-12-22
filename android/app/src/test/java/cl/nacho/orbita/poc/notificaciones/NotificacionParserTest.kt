@@ -171,4 +171,28 @@ class NotificacionParserTest {
         assertEquals("ingreso", res.tipo)
         assertEquals(9990L, res.montoClp)
     }
+
+    @Test
+    fun compraAutorizadaSinPuntoDeMilesNoEsClave() {
+        for (monto in listOf("\$4990", "\$ 4990", "CLP 4990", "CLP4990", "4990 pesos")) {
+            val res = NotificacionParser.procesar(
+                "cl.bice.apppersonas", "Compra autorizada", "Compra autorizada por $monto en Copec", ahora
+            )
+            assertTrue(monto, res is NotificacionParser.ResultadoNotificacion.Capturada)
+            assertEquals(monto, 4990L, (res as NotificacionParser.ResultadoNotificacion.Capturada).montoClp)
+        }
+    }
+
+    @Test
+    fun claveSigueDescartadaAunqueElAvisoTraigaMonto() {
+        val textos = listOf(
+            "Clave 774123 para tu compra por \$4990",
+            "Compra por \$4990. Código: 482910",
+            "Autoriza con 774123 la compra por \$4990"
+        )
+        for (texto in textos) {
+            val res = NotificacionParser.procesar("cl.bice.apppersonas", "Banco BICE", texto, ahora)
+            assertEquals(texto, NotificacionParser.ResultadoNotificacion.DescartadaSensible, res)
+        }
+    }
 }
