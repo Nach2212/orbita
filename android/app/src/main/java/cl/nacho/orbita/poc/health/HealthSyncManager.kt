@@ -11,6 +11,7 @@ import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import cl.nacho.orbita.poc.storage.ArchivoLocalStore
+import cl.nacho.orbita.poc.storage.EntrenosEnDrive
 import cl.nacho.orbita.poc.util.JsonUtil
 import cl.nacho.orbita.poc.util.TiempoChile
 import java.time.Duration
@@ -164,6 +165,7 @@ object HealthSyncManager {
             val msg = "OK: +$samsungNuevos Samsung Health, +$descartadosNuevos descartados (de ${response.records.size} leídos)"
             registrarLog(store, disparador, samsungNuevos, descartadosNuevos, true, "")
             store.registrarSyncHc(true, msg)
+            EntrenosEnDrive(context).copiar(store)
             ResultadoSync(true, samsungNuevos, descartadosNuevos, msg)
         } catch (se: SecurityException) {
             val msg = "Permiso denegado en segundo plano: ${se.message}"

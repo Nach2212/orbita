@@ -1,5 +1,6 @@
 package cl.nacho.orbita.poc.health
 
+import androidx.health.connect.client.records.ExerciseSessionRecord
 import cl.nacho.orbita.poc.util.JsonUtil
 import java.util.Locale
 
@@ -15,18 +16,27 @@ object EntrenoFiltro {
     fun huellaEntreno(origen: String, inicioEpochSeg: Long, duracionSeg: Long): String =
         "$origen|$inicioEpochSeg|$duracionSeg"
 
+    // Los nombres los interpreta el widget Entreno del PC (shared/entrenos.js): si cambias uno, cámbialo allá.
     fun nombreTipoEjercicio(codigo: Int): String = when (codigo) {
-        56 -> "Running"
-        57 -> "Running (trotadora)"
-        79 -> "Caminata"
-        37 -> "Trekking"
-        10 -> "Calistenia"
-        70 -> "Fuerza"
-        81 -> "Pesas"
-        8 -> "Ciclismo"
-        74 -> "Natación (piscina)"
-        73 -> "Natación (aguas abiertas)"
-        71 -> "Movilidad / Elongación"
+        ExerciseSessionRecord.EXERCISE_TYPE_RUNNING -> "Running"
+        ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL -> "Running (trotadora)"
+        ExerciseSessionRecord.EXERCISE_TYPE_WALKING -> "Caminata"
+        ExerciseSessionRecord.EXERCISE_TYPE_HIKING -> "Trekking"
+        ExerciseSessionRecord.EXERCISE_TYPE_CALISTHENICS -> "Calistenia"
+        ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING -> "Fuerza"
+        ExerciseSessionRecord.EXERCISE_TYPE_WEIGHTLIFTING -> "Pesas"
+        ExerciseSessionRecord.EXERCISE_TYPE_HIGH_INTENSITY_INTERVAL_TRAINING -> "HIIT"
+        ExerciseSessionRecord.EXERCISE_TYPE_BOOT_CAMP -> "Circuito"
+        ExerciseSessionRecord.EXERCISE_TYPE_GYMNASTICS -> "Gimnasia"
+        ExerciseSessionRecord.EXERCISE_TYPE_BIKING -> "Ciclismo"
+        ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY -> "Bicicleta estática"
+        ExerciseSessionRecord.EXERCISE_TYPE_ELLIPTICAL -> "Elíptica"
+        ExerciseSessionRecord.EXERCISE_TYPE_ROWING_MACHINE -> "Remo"
+        ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL -> "Natación (piscina)"
+        ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_OPEN_WATER -> "Natación (aguas abiertas)"
+        ExerciseSessionRecord.EXERCISE_TYPE_STRETCHING -> "Movilidad / Elongación"
+        ExerciseSessionRecord.EXERCISE_TYPE_YOGA -> "Yoga"
+        ExerciseSessionRecord.EXERCISE_TYPE_PILATES -> "Pilates"
         else -> "Otro ($codigo)"
     }
 

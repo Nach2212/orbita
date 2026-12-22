@@ -19,7 +19,7 @@ class PermissionsRationaleActivity : AppCompatActivity() {
                 16f, Colores.texto, arriba = 16
             )
             texto(
-                "No tiene acceso a internet: los datos quedan en un archivo de este teléfono.",
+                "No tiene acceso a internet. Los datos quedan en este teléfono, salvo que actives la copia de entrenos a un archivo que tú eliges.",
                 16f, Colores.texto, arriba = 12
             )
             accion("Cerrar") { finish() }

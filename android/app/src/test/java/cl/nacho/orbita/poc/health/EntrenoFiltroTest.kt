@@ -26,7 +26,9 @@ class EntrenoFiltroTest {
     fun mapeaTiposPrincipales() {
         assertEquals("Running", EntrenoFiltro.nombreTipoEjercicio(56))
         assertEquals("Trekking", EntrenoFiltro.nombreTipoEjercicio(37))
-        assertEquals("Calistenia", EntrenoFiltro.nombreTipoEjercicio(10))
+        assertEquals("Calistenia", EntrenoFiltro.nombreTipoEjercicio(13))   // 10 es "boot camp"
+        assertEquals("Fuerza", EntrenoFiltro.nombreTipoEjercicio(70))
+        assertEquals("Otro (0)", EntrenoFiltro.nombreTipoEjercicio(0))
         assertEquals("Otro (999)", EntrenoFiltro.nombreTipoEjercicio(999))
     }
 }

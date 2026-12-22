@@ -9,6 +9,8 @@ import android.provider.Settings
 import android.view.View
 import android.widget.TextView
 import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import androidx.health.connect.client.HealthConnectClient
@@ -18,6 +20,7 @@ import cl.nacho.orbita.poc.health.HealthSyncManager
 import cl.nacho.orbita.poc.health.HealthSyncScheduler
 import cl.nacho.orbita.poc.notificaciones.BancoNotificationListenerService
 import cl.nacho.orbita.poc.storage.ArchivoLocalStore
+import cl.nacho.orbita.poc.storage.EntrenosEnDrive
 import cl.nacho.orbita.poc.ui.Colores
 import cl.nacho.orbita.poc.ui.Fila
 import cl.nacho.orbita.poc.ui.Pantalla
@@ -30,6 +33,7 @@ import kotlinx.coroutines.withContext
 class MainActivity : AppCompatActivity() {
 
     private lateinit var store: ArchivoLocalStore
+    private lateinit var drive: EntrenosEnDrive
 
     private lateinit var filaBateria: Fila
     private lateinit var filaHealth: Fila
@@ -44,6 +48,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var txtEntrenos: TextView
     private lateinit var btnSync: TextView
     private lateinit var txtResultadoSync: TextView
+    private lateinit var filaDrive: Fila
+    private lateinit var txtDrive: TextView
 
     private lateinit var filaMercadoPago: Fila
     private lateinit var filaBice: Fila
@@ -58,9 +64,17 @@ class MainActivity : AppCompatActivity() {
             actualizar()
         }
 
+    private val elegirArchivo = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) lifecycleScope.launch {
+            withContext(Dispatchers.IO) { drive.elegir(uri); drive.copiar(store) }
+            actualizar()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = ArchivoLocalStore(this)
+        drive = EntrenosEnDrive(this)
         HealthSyncScheduler.programar(this)
         construirPantalla()
     }
@@ -72,7 +86,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun construirPantalla() = Pantalla(this).run {
         titulo("Órbita, prueba")
-        texto("Todo queda en este teléfono. La app no tiene internet.", arriba = 4)
+        texto("La app no tiene internet. Los avisos del banco no salen de este teléfono salvo que exportes el resumen.", arriba = 4)
 
         seccion("Permisos")
         filaBateria = fila("Batería sin restricciones") { pedirExencionBateria() }
@@ -94,6 +108,8 @@ class MainActivity : AppCompatActivity() {
         txtEntrenos = texto()
         btnSync = accion(TEXTO_SYNC) { sincronizar() }
         txtResultadoSync = texto().apply { visibility = View.GONE }
+        filaDrive = fila("Copiar entrenos al PC") { alternarDrive() }
+        txtDrive = texto()
 
         seccion("Avisos del banco")
         filaMercadoPago = fila("Mercado Pago")
@@ -173,6 +189,7 @@ class MainActivity : AppCompatActivity() {
                 )
             }
             pintarEntrenos(stats, entrenos)
+            pintarDrive()
             pintarAvisos(stats, avisos)
         }
     }
@@ -204,6 +221,30 @@ class MainActivity : AppCompatActivity() {
                 val inicio = fechaCorta(JsonUtil.leerCampoString(linea, "inicio_cl") ?: "sin fecha")
                 "$inicio  $tipo"
             }
+        }
+    }
+
+    /** Sin elegir archivo no se copia nada. Al elegirlo, la app de Drive lo sube y el widget del PC lo lee. */
+    private fun alternarDrive() {
+        if (!drive.activo()) {
+            elegirArchivo.launch(EntrenosEnDrive.NOMBRE)
+            return
+        }
+        AlertDialog.Builder(this)
+            .setMessage("¿Dejar de copiar tus entrenos? El archivo que ya está en Drive no se borra.")
+            .setPositiveButton("Dejar de copiar") { _, _ -> drive.apagar(); actualizar() }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun pintarDrive() {
+        val error = drive.error()
+        filaDrive.poner(if (error.isNotBlank()) "Con error" else if (drive.activo()) "Listo" else "Apagado", aviso = error.isNotBlank())
+        txtDrive.text = when {
+            error.isNotBlank() -> error
+            !drive.activo() -> "Toca y guarda el archivo en tu Drive, en Nexo / Sistema. Solo lleva entrenos."
+            drive.ultimaCopia().isBlank() -> "Se copia cuando haya un entreno."
+            else -> "Última copia: ${fechaCorta(drive.ultimaCopia())}"
         }
     }
 
