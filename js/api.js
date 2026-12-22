@@ -20,38 +20,69 @@
     return t && expDe(t) > Date.now() + 60000 ? t : null;
   }
 
-  let esperandoToken = [];
+  const ESPERA_LOGIN_MS = 20e3, ESPERA_CEREBRO_MS = 60e3;
+  let esperandoToken = [], relojToken = null, listoGoogle = null, avisarEntrada = () => {};
+
+  // Pide un token nuevo en silencio (auto_select). Entrega null si hace falta apretar el botón,
+  // y falla si no hay conexión con Google. Nunca queda esperando: el aviso de Google se puede ignorar
+  // sin que avise, así que hay un límite de tiempo.
   function pedirToken() {
-    // pide un token nuevo en silencio (auto_select); si no se puede, la app muestra el botón
-    return new Promise((resolve) => {
-      esperandoToken.push(resolve);
+    return new Promise((ok, mal) => {
+      esperandoToken.push({ ok, mal });
       if (esperandoToken.length > 1) return;
-      if (!window.google || !google.accounts) { entregar(null); return; }
-      google.accounts.id.prompt((n) => {
-        if (n.isNotDisplayed && n.isNotDisplayed() || n.isSkippedMoment && n.isSkippedMoment()) entregar(null);
-      });
+      prepararGoogle().then(() => {
+        relojToken = setTimeout(() => { google.accounts.id.cancel(); entregar(null); }, ESPERA_LOGIN_MS);
+        google.accounts.id.prompt((n) => {
+          const cerrado = n.isDismissedMoment && n.isDismissedMoment() && n.getDismissedReason() !== 'credential_returned';
+          if (cerrado || (n.isNotDisplayed && n.isNotDisplayed()) || (n.isSkippedMoment && n.isSkippedMoment())) entregar(null);
+        });
+      }).catch((e) => entregar(null, e));
     });
   }
-  function entregar(token) { const e = esperandoToken; esperandoToken = []; e.forEach((r) => r(token)); }
+  function entregar(token, error) {
+    clearTimeout(relojToken);
+    const e = esperandoToken; esperandoToken = [];
+    e.forEach((x) => (error ? x.mal(error) : x.ok(token)));
+  }
 
-  function iniciarGoogle(alEntrar) {
-    google.accounts.id.initialize({
-      client_id: C.CLIENT_ID,
-      auto_select: true,
-      use_fedcm_for_prompt: true,
-      cancel_on_tap_outside: false,
-      callback: (r) => { guardar(K_TOKEN, r.credential); entregar(r.credential); alEntrar(r.credential); },
-    });
+  // Carga y configura el login una sola vez; si falla (sin internet), el próximo intento parte de nuevo.
+  function prepararGoogle() {
+    if (!listoGoogle) {
+      listoGoogle = cargarScriptGoogle().then(() => google.accounts.id.initialize({
+        client_id: C.CLIENT_ID,
+        auto_select: true,
+        use_fedcm_for_prompt: true,
+        cancel_on_tap_outside: false,
+        callback: (r) => { guardar(K_TOKEN, r.credential); entregar(r.credential); avisarEntrada(); },
+      }));
+      listoGoogle.catch(() => { listoGoogle = null; });
+    }
+    return listoGoogle;
   }
 
   function cargarScriptGoogle() {
     return new Promise((ok, mal) => {
       if (window.google && google.accounts) return ok();
       const s = document.createElement('script');
+      const falla = () => { clearTimeout(reloj); s.remove(); mal(new Error('No hay conexión con el login de Google')); };
+      const reloj = setTimeout(falla, 15e3);
       s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
-      s.onload = ok; s.onerror = () => mal(new Error('No se pudo cargar el login de Google'));
+      s.onload = () => { clearTimeout(reloj); ok(); }; s.onerror = falla;
       document.head.appendChild(s);
     });
+  }
+
+  async function pedirAlCerebro(cuerpo) {
+    const corte = new AbortController(), reloj = setTimeout(() => corte.abort(), ESPERA_CEREBRO_MS);
+    try {
+      // text/plain = pedido "simple": Apps Script lo acepta sin bloqueo CORS
+      const r = await fetch(C.CEREBRO_URL, { method: 'POST', body: JSON.stringify(cuerpo), redirect: 'follow', signal: corte.signal });
+      if (!r.ok) throw new Error('respondió ' + r.status);
+      const texto = await r.text();
+      try { return JSON.parse(texto); } catch (e) { throw new Error('respondió algo que no son datos'); }
+    } catch (e) {
+      throw corte.signal.aborted ? new Error('no respondió en un minuto') : e;
+    } finally { clearTimeout(reloj); }
   }
 
   // ---------- llamada al cerebro ----------
@@ -59,10 +90,7 @@
     if (DEMO) return window.OrbitaDemo.responder(accion, extra);
     let token = tokenVigente() || await pedirToken();
     if (!token) throw Object.assign(new Error('Necesitas entrar'), { codigo: 'sin_login' });
-    // text/plain = pedido "simple": Apps Script lo acepta sin bloqueo CORS
-    const r = await fetch(C.CEREBRO_URL, { method: 'POST', body: JSON.stringify({ token, accion, ...extra }), redirect: 'follow' });
-    if (!r.ok) throw new Error('El cerebro respondió ' + r.status);
-    const j = await r.json();
+    const j = await pedirAlCerebro({ token, accion, ...extra });
     if (!j.ok && j.error === 'sin_acceso') {
       borrar(K_TOKEN);
       throw Object.assign(new Error('Esta cuenta no tiene acceso a Órbita'), { codigo: 'sin_acceso' });
@@ -74,7 +102,8 @@
   // ---------- datos con memoria: abre al tiro con lo último guardado ----------
   async function todo(alLlegar) {
     const guardado = leer(K_CACHE + 'todo');
-    if (guardado) alLlegar(guardado, { desdeMemoria: true });
+    // lo guardado puede ser de una versión anterior: si no se puede mostrar, igual se piden los datos nuevos
+    if (guardado) try { alLlegar(guardado, { desdeMemoria: true }); } catch (e) { borrar(K_CACHE + 'todo'); console.error(e); }
     const nuevo = await llamar('todo');
     guardar(K_CACHE + 'todo', nuevo);
     alLlegar(nuevo, { desdeMemoria: false });
@@ -84,8 +113,9 @@
   window.OrbitaAPI = {
     DEMO,
     tokenVigente,
-    iniciarGoogle,
-    cargarScriptGoogle,
+    prepararGoogle,
+    alEntrar(fn) { avisarEntrada = fn; },
+    hayMemoria: () => !!leer(K_CACHE + 'todo'),
     llamar,
     todo,
     salir() { borrar(K_TOKEN); Object.keys(localStorage).filter((k) => k.startsWith(K_CACHE)).forEach(borrar); if (window.google) google.accounts.id.disableAutoSelect(); },

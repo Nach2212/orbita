@@ -188,6 +188,7 @@ class NotificacionParserTest {
         val textos = listOf(
             "Clave 774123 para tu compra por \$4990",
             "Compra por \$4990. Código: 482910",
+            "Usa el código 482 910 para entrar",
             "Autoriza con 774123 la compra por \$4990"
         )
         for (texto in textos) {

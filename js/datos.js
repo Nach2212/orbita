@@ -20,7 +20,7 @@
   // ---------- proyectos ----------
   // El cerebro publicado manda como "en curso" todo lo que no sea Idea, así que se separa aquí por Estado.
   function grupoProyecto(estado) {
-    const e = String(estado || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+    const e = String(estado || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/^[^a-z]+/, '').trim();   // "⏸️ Pausa" también es Pausa
     if (/^(terminad|finalizad|cerrad|completad|cancelad)/.test(e)) return 'terminados';
     if (/^(en )?pausa/.test(e)) return 'pausa';
     if (/idea/.test(e)) return 'ideas';

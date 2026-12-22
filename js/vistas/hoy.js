@@ -48,14 +48,14 @@
 
   function resto(d) {
     const filas = [];
-    d.aparatos.filter((a) => a.mide && a.mide.length).forEach((a) => {
+    (d.aparatos || []).filter((a) => a.mide && a.mide.length).forEach((a) => {
       const { u, off, nivel } = U.estadoAparato(a);
       const valor = off ? (u ? 'sin datos ' + U.hace(u.t) : 'esperando datos') : Math.round(u.co2) + ' ppm, ' + nivel.nombre.toLowerCase();
       filas.push(['casa', 'Aire en ' + (a.lugar || a.nombre).toLowerCase(), valor + (a.calibrar ? '. Ventila fuerte esta semana' : ''), off ? '' : nivel.id === 'ok' ? '' : 'lv-' + nivel.id]);
     });
     const f = d.finanzas;
     if (f && f.ok) {
-      const ocio = f.grupos.find((g) => g.id === 'ocio'), queda = ocio ? ocio.tope - ocio.usado : f.saldo;
+      const ocio = (f.grupos || []).find((g) => g.id === 'ocio'), queda = ocio ? ocio.tope - ocio.usado : f.saldo;
       filas.push(['finanzas', ocio ? 'Ocio este mes' : 'Saldo del mes', queda < 0 ? 'te pasaste ' + U.plata(-queda) : 'quedan ' + U.plata(queda), queda < 0 ? 'lv-crit' : '']);
     } else if (f) filas.push(['finanzas', 'Finanzas', f.falta || 'sin datos', '']);
     return filas.length ? `<nav class="resto" aria-label="Casa y plata">${filas.map(([ir, t, v, c]) => `<a href="#${ir}"><span>${U.esc(t)}</span><b class="${c}">${U.esc(v)}</b></a>`).join('')}</nav>` : '';

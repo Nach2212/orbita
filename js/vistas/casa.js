@@ -27,7 +27,8 @@
       <p>En 7 días el aire de ${U.esc((a.lugar || 'la pieza').toLowerCase())} nunca bajó de 550 ppm. El sensor se autocalibra con aire fresco; sin eso, con las semanas empieza a medir mal. Abre la ventana 10 minutos, o usa "Calibrar CO2" en Casa.</p></article>` : '';
   }
 
-  function casa(v, d) {
+  function casa(v, datos) {
+    const d = { ...datos, aparatos: datos.aparatos || [] };
     v.innerHTML = `<header class="titulo"><h1>Casa</h1><p>${d.aparatos.length} ${d.aparatos.length === 1 ? 'aparato' : 'aparatos'}</p></header>` +
       d.aparatos.map((a) => `<section class="grid" style="margin-bottom:24px" data-aparato="${U.esc(a.id)}">
         ${a.mide && a.mide.length ? tarjetaAire(a) : `<article class="card ancha"><h2 class="card-titulo">${U.esc(a.nombre)}</h2></article>`}
@@ -49,7 +50,7 @@
         const elegir = (campo) => {
           campoGrafico[a.id] = campo;
           sec.querySelectorAll('[data-campo]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.campo === campo));
-          U.grafico(g, sec.querySelector('.grafico-info'), a.serie, campo);
+          U.grafico(g, sec.querySelector('.grafico-info'), a.serie || [], campo);
         };
         sec.querySelectorAll('[data-campo]').forEach((b) => b.onclick = () => elegir(b.dataset.campo));
         elegir(campoGrafico[a.id] || 'co2');

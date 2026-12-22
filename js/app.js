@@ -28,10 +28,14 @@
   async function iniciar() {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
     if (API.DEMO) return entrarApp();
-    try { await API.cargarScriptGoogle(); } catch (e) { return mostrarLogin('Sin internet: no se pudo cargar el login de Google.'); }
-    API.iniciarGoogle(() => entrarApp());
-    if (API.tokenVigente()) entrarApp();
-    else mostrarLogin();
+    API.alEntrar(entrarApp);
+    const google = API.prepararGoogle();
+    if (API.tokenVigente()) { google.catch(() => {}); return entrarApp(); }   // no espera a Google para abrir
+    try { await google; } catch (e) {
+      // sin internet: si este equipo ya tiene datos guardados, se muestran igual
+      return API.hayMemoria() ? entrarApp() : mostrarLogin('Sin internet: no se pudo cargar el login de Google.');
+    }
+    mostrarLogin();
   }
 
   function mostrarLogin(error) {
@@ -40,6 +44,9 @@
     if (window.google && google.accounts) {
       google.accounts.id.renderButton($('#google-btn'), { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', locale: 'es' });
       google.accounts.id.prompt();
+    } else {
+      $('#google-btn').innerHTML = '<button class="btn">Reintentar</button>';
+      $('#google-btn button').onclick = () => location.reload();
     }
   }
 
@@ -98,7 +105,8 @@
       if (manual) U.toast('Actualizado');
     } catch (e) {
       if (e.codigo === 'sin_login' || e.codigo === 'sin_acceso') { return mostrarLogin(e.codigo === 'sin_acceso' ? e.message : ''); }
-      U.toast(!navigator.onLine ? 'Sin internet. Muestro lo último guardado.' : 'Cerebro: ' + (e.message || 'no responde'));
+      // el refresco solo corre cada minuto: el mismo problema se avisa una vez
+      if (manual || !ultimoError) U.toast(!navigator.onLine ? 'Sin internet. Muestro lo último guardado.' : 'Cerebro: ' + (e.message || 'no responde'));
       ultimoError = e.message || String(e);
       if (!datos) pintar();
       console.error(e);

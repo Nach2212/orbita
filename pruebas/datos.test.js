@@ -26,6 +26,12 @@ test('Terminado y Pausa no son proyectos activos', () => {
   assert.deepEqual(g.terminados.map((x) => x.nombre), ['B']);
   assert.deepEqual(g.ideas.map((x) => x.nombre), ['I']);
 });
+test('un emoji delante del Estado no lo vuelve activo', () => {
+  assert.equal(D.grupoProyecto('⏸️ Pausa'), 'pausa');
+  assert.equal(D.grupoProyecto('✅ Terminado'), 'terminados');
+  assert.equal(D.grupoProyecto('🚀 Producción'), 'activos');
+  assert.equal(D.grupoProyecto(''), 'activos');
+});
 test('activos: primero lo urgente, después sin fecha, al final sin paso', () => {
   const g = D.separarProyectos({ enCurso: [{ nombre: 'sin' }, { nombre: 'nofecha', paso: { texto: 'x' } }, { nombre: 'ya', paso: { texto: 'y', dias: 2 } }] }, AHORA);
   assert.deepEqual(g.activos.map((x) => x.nombre), ['ya', 'nofecha', 'sin']);

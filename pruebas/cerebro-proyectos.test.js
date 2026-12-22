@@ -16,7 +16,7 @@ const CAB = ['', 'Bloque / Rol', 'Estado', 'Nombre del Proyecto', 'Disciplina / 
 const fila = (estado, nombre, paso = '', fecha = '') => ['', '', estado, nombre, 'VR', 'Demo', paso, fecha];
 
 test('separa por Estado y lee los encabezados reales de la planilla', () => {
-  const p = cerebro([[], [], [], CAB, fila('Producción', 'A', 'Grabar', '2099-01-05'), fila('Terminado', 'B', 'x'), fila('Pausa', 'C'), fila('Idea', 'D'), fila('Postproducción', 'E')]);
+  const p = cerebro([[], [], [], CAB, fila('Producción', 'A', 'Grabar', '2099-01-05'), fila('Terminado', 'B', 'x'), fila('⏸️ Pausa', 'C'), fila('Idea', 'D'), fila('Postproducción', 'E')]);
   assert.deepEqual(p.enCurso.map((x) => x.nombre), ['A', 'E']);
   assert.deepEqual([p.terminados[0].nombre, p.pausa[0].nombre, p.ideas[0].nombre], ['B', 'C', 'D']);
   assert.equal(p.enCurso[0].paso.texto, 'Grabar');

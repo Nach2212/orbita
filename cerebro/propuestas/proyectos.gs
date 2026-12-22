@@ -17,7 +17,7 @@ function columnaQueContiene_(col, parte) {
 
 // Mismas reglas que grupoProyecto() de js/datos.js
 function grupoProyecto_(estado) {
-  const e = normalizar_(estado);
+  const e = normalizar_(estado).replace(/^[^a-z]+/, '');   // "⏸️ Pausa" también es Pausa
   if (/^(terminad|finalizad|cerrad|completad|cancelad)/.test(e)) return 'terminados';
   if (/^(en_)?pausa/.test(e)) return 'pausa';
   if (/idea/.test(e)) return 'ideas';

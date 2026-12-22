@@ -34,18 +34,18 @@
   window.OrbitaVistas.finanzas = function (v, d) {
     const f = d.finanzas;
     if (!f || !f.ok) { v.innerHTML = `<header class="titulo"><h1>Finanzas</h1></header>${U.falta('Tus finanzas necesitan algo', f && f.falta)}`; return; }
-    const total = f.gastos || 1;
+    const total = f.gastos || 1, { grupos = [], ultimos = [], categorias = [], historia = [], cuentas = [] } = f;
     v.innerHTML = `<header class="titulo"><h1>Finanzas</h1><p>${U.esc(f.mes)}, día ${f.dia} de ${f.diasMes}</p></header>
       <section class="sec saldo"><p class="sub">Te queda del mes</p><p class="cifra ${f.saldo < 0 ? 'lv-crit' : ''}">${U.plata(f.saldo)}</p>
         <p class="sub">Entró ${U.plata(f.ingresos)} y gastaste ${U.plata(f.gastos)}. ${f.ingresos > 0 ? `Ahorro ${Math.round(f.ahorro * 100)}%, meta 20%.` : ''}</p></section>
       <div class="dos">
-        <section class="sec"><h2>Presupuesto</h2><ul class="grupos">${f.grupos.map((g) => grupo(g, f.dia / f.diasMes)).join('')}</ul><p class="pie">La raya marca en qué parte del mes vas.</p></section>
-        <section class="sec"><h2>Últimos movimientos</h2>${f.ultimos.length ? `<ul class="filas">${f.ultimos.map(movimiento).join('')}</ul>` : '<p class="vacio">Sin movimientos este mes.</p>'}</section>
+        <section class="sec"><h2>Presupuesto</h2><ul class="grupos">${grupos.map((g) => grupo(g, f.dia / f.diasMes)).join('')}</ul><p class="pie">La raya marca en qué parte del mes vas.</p></section>
+        <section class="sec"><h2>Últimos movimientos</h2>${ultimos.length ? `<ul class="filas">${ultimos.map(movimiento).join('')}</ul>` : '<p class="vacio">Sin movimientos este mes.</p>'}</section>
       </div>
       <div class="plegables">
-        ${f.categorias.length ? plegable('categorias', 'En qué se fue', `<table class="tabla"><tbody>${f.categorias.map((c) => `<tr><td>${U.esc(c.nombre)}</td><td>${Math.round(c.monto / total * 100)}%</td><td>${U.plata(c.monto)}</td></tr>`).join('')}</tbody></table>`) : ''}
-        ${f.historia.length > 1 ? plegable('meses', 'Meses anteriores', meses(f.historia)) : ''}
-        ${f.cuentas.length ? plegable('cuentas', 'Cuentas', `<table class="tabla"><tbody>${f.cuentas.map((c) => `<tr><td>${U.esc(c.nombre)}</td><td>${U.plata(c.saldo)}</td></tr>`).join('')}</tbody></table>`) : ''}
+        ${categorias.length ? plegable('categorias', 'En qué se fue', `<table class="tabla"><tbody>${categorias.map((c) => `<tr><td>${U.esc(c.nombre)}</td><td>${Math.round(c.monto / total * 100)}%</td><td>${U.plata(c.monto)}</td></tr>`).join('')}</tbody></table>`) : ''}
+        ${historia.length > 1 ? plegable('meses', 'Meses anteriores', meses(historia)) : ''}
+        ${cuentas.length ? plegable('cuentas', 'Cuentas', `<table class="tabla"><tbody>${cuentas.map((c) => `<tr><td>${U.esc(c.nombre)}</td><td>${U.plata(c.saldo)}</td></tr>`).join('')}</tbody></table>`) : ''}
       </div>`;
   };
 })();

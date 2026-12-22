@@ -18,7 +18,7 @@
     const p = d.proyectos, ahora = Date.now();
     if (!p || !p.ok) { v.innerHTML = `<header class="titulo"><h1>Proyectos</h1></header>${U.falta('Tus proyectos necesitan algo', p && p.falta)}`; return; }
     const g = D.separarProyectos(p, ahora), con = g.activos.filter((x) => x.paso), sin = g.activos.filter((x) => !x.paso);
-    const fondos = p.fondos.filter((f) => { const n = D.diasDe(f, ahora); return n != null && n >= 0; });
+    const fondos = (p.fondos || []).filter((f) => { const n = D.diasDe(f, ahora); return n != null && n >= 0; });
     v.innerHTML = `<header class="titulo"><h1>Proyectos</h1><p>${g.activos.length} ${g.activos.length === 1 ? 'activo' : 'activos'}</p></header>
       <div class="dos">
         <section class="sec"><h2>Siguiente paso</h2>
