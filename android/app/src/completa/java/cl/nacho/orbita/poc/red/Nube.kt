@@ -1,0 +1,122 @@
+package cl.nacho.orbita.poc.red
+
+import android.Manifest
+import android.content.Context
+import android.os.Build
+import android.text.InputType
+import android.view.View
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import cl.nacho.orbita.poc.ui.Colores
+import cl.nacho.orbita.poc.ui.Fila
+import cl.nacho.orbita.poc.ui.Pantalla
+import cl.nacho.orbita.poc.util.TiempoChile
+import java.time.Instant
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Variante completa: lo que se guarda en el teléfono también va al cerebro, si está conectado. */
+object Nube {
+    const val NOTA = "Los avisos del banco y tus entrenos van a tu Órbita. Las claves y los números de tarjeta se descartan aquí, antes de salir."
+
+    fun enviarPendientes(context: Context) {
+        if (Conexion(context).cliente() == null) return
+        WorkManager.getInstance(context).enqueueUniqueWork("orbita_envio", ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<EnvioWorker>()
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
+                .build())
+    }
+
+    fun seccion(act: AppCompatActivity, p: Pantalla): () -> Unit {
+        val con = Conexion(act)
+        val pedirAvisos = act.registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+        lateinit var fila: Fila
+        lateinit var ultimo: Fila
+        lateinit var error: TextView
+        lateinit var probar: TextView
+        lateinit var abrir: TextView
+
+        fun pintar() {
+            val conectado = con.cliente() != null
+            fila.poner(if (!conectado) "Falta conectar" else if (con.error.isNotBlank()) "Con error" else "Listo", aviso = !conectado || con.error.isNotBlank())
+            ultimo.poner(if (con.ultimoEnvio == 0L) "Nunca" else TiempoChile.corto(Instant.ofEpochMilli(con.ultimoEnvio)))
+            error.text = con.error
+            error.visibility = if (con.error.isBlank()) View.GONE else View.VISIBLE
+            probar.visibility = if (conectado) View.VISIBLE else View.GONE
+            abrir.visibility = probar.visibility
+        }
+        fun enviarAhora() {
+            probar.isEnabled = false
+            probar.text = "Probando…"
+            act.lifecycleScope.launch {
+                EnvioWorker.correr(act.applicationContext)
+                probar.isEnabled = true
+                probar.text = PROBAR
+                pintar()
+            }
+        }
+
+        p.seccion("Conexión con Órbita")
+        fila = p.fila("Cerebro") {
+            if (con.cliente() != null) desconectar(act, con) { pintar() } else conectar(act, con) {
+                if (Build.VERSION.SDK_INT >= 33) pedirAvisos.launch(Manifest.permission.POST_NOTIFICATIONS)
+                pintar()
+                enviarAhora()
+            }
+        }
+        ultimo = p.fila("Último envío")
+        error = p.texto(color = Colores.aviso)
+        probar = p.accion(PROBAR) { enviarAhora() }
+        abrir = p.accion("Abrir Órbita") { act.startActivity(OrbitaActivity.abrir(act, "hoy")); act.finish() }
+        return { pintar() }
+    }
+
+    private fun conectar(act: AppCompatActivity, con: Conexion, listo: () -> Unit) {
+        val url = EditText(act).apply { hint = "Dirección del cerebro (/exec)"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI }
+        val llave = EditText(act).apply { hint = "Llave del celular"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
+        val margen = (20 * act.resources.displayMetrics.density).toInt()
+        val caja = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; setPadding(margen, 0, margen, 0); addView(url); addView(llave) }
+        val d = AlertDialog.Builder(act).setTitle("Conectar con Órbita").setView(caja).setPositiveButton("Conectar", null).setNegativeButton("Cancelar", null).show()
+        val boton = d.getButton(AlertDialog.BUTTON_POSITIVE)
+        boton.setOnClickListener {
+            val u = url.text.toString().trim()
+            val k = llave.text.toString().trim()
+            if (!Cliente.urlValida(u)) {
+                url.error = "Tiene que ser de script.google.com y terminar en /exec"
+                return@setOnClickListener
+            }
+            boton.isEnabled = false
+            act.lifecycleScope.launch {
+                // primero se prueba, después se guarda
+                when (val r = withContext(Dispatchers.IO) { Cliente(u, k).llamar("resumen") }) {
+                    is Cliente.Respuesta.Bien -> { con.guardar(u, k); d.dismiss(); listo() }
+                    is Cliente.Respuesta.Mal -> { boton.isEnabled = true; llave.error = r.mensaje }
+                }
+            }
+        }
+    }
+
+    private fun desconectar(act: AppCompatActivity, con: Conexion, listo: () -> Unit) {
+        AlertDialog.Builder(act)
+            .setMessage("¿Desconectar este celular? Los avisos seguirán guardándose aquí, pero no llegarán a Órbita.")
+            .setPositiveButton("Desconectar") { _, _ -> con.desconectar(); Widgets.pintar(act); listo() }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private const val PROBAR = "Enviar ahora"
+}

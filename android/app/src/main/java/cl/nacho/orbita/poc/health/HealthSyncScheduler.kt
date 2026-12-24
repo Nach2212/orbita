@@ -11,13 +11,13 @@ object HealthSyncScheduler {
 
     fun programar(context: Context) {
         val solicitud = PeriodicWorkRequestBuilder<HealthSyncWorker>(
-            30L,
+            15L,
             TimeUnit.MINUTES
         ).build()
 
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             NOMBRE_TRABAJO,
-            ExistingPeriodicWorkPolicy.KEEP,
+            ExistingPeriodicWorkPolicy.UPDATE,
             solicitud
         )
     }

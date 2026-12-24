@@ -16,7 +16,7 @@
           <div class="estado lv-${nivel.id}">${off && u ? 'Último dato: ' + U.nivelDe(u.co2).nombre.toLowerCase() : nivel.nombre}</div>
         </div>
       </div>
-      ${u ? `<div class="mini"><span><b>${u.temp != null ? u.temp.toFixed(1) : '—'}°</b> temp</span><span><b>${u.hum != null ? Math.round(u.hum) : '—'}%</b> humedad</span></div>` : ''}
+      ${u ? `<div class="mini"><span><b>${u.temp != null ? u.temp.toFixed(1).replace('.', ',') : '—'}°</b> temp</span><span><b>${u.hum != null ? Math.round(u.hum) : '—'}%</b> humedad</span></div>` : ''}
       ${off ? `<p class="consejo">${u ? 'K-PLER no manda datos hace rato. ¿Está enchufado y con WiFi?' : 'Cuando K-PLER mande su primer dato, aparece aquí.'}</p>`
             : `<p class="consejo">${U.esc(nivel.consejo)}</p>`}
     </article>`;
@@ -64,7 +64,7 @@
     const frase = n.nota >= 6 ? 'Dormiste con buen aire.' : n.nota >= 4 ? 'Aire cargado en la noche: deja la puerta o la ventana un poco abierta.' : 'Dormiste con aire pesado: eso afecta cómo descansas. Ventila antes de dormir.';
     const h = Math.floor(n.minutosSobre1000 / 60), m = n.minutosSobre1000 % 60;
     return `<article class="card"><div class="card-cab"><h2 class="card-titulo">Tu noche</h2><span class="card-meta">${n.enCurso ? 'en curso' : '0 a 8 h'}</span></div>
-      <div class="noche"><div class="nota ${color}" aria-label="Nota ${n.nota} de 7">${n.nota}</div>
+      <div class="noche"><div class="nota ${color}" role="img" aria-label="Nota ${n.nota} de 7"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="35"/><circle class="arco traza" pathLength="7" stroke-dasharray="${n.nota} 7" cx="40" cy="40" r="35"/></svg><b>${n.nota}</b></div>
       <dl><dt>Promedio</dt><dd>${n.prom} ppm</dd><dt>Peak</dt><dd>${Math.round(n.max)} ppm</dd><dt>Sobre 1000</dt><dd>${h ? h + ' h ' : ''}${m} min</dd></dl></div>
       <p class="consejo">${frase}</p></article>`;
   }

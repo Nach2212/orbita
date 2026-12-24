@@ -31,4 +31,12 @@ class EntrenoFiltroTest {
         assertEquals("Otro (0)", EntrenoFiltro.nombreTipoEjercicio(0))
         assertEquals("Otro (999)", EntrenoFiltro.nombreTipoEjercicio(999))
     }
+
+    @Test
+    fun unTroteSinDistanciaEsperaPeroNoParaSiempre() {
+        assertTrue(EntrenoFiltro.esperarDistancia("Running", 0.0, 10))
+        assertFalse(EntrenoFiltro.esperarDistancia("Running", 5.2, 10))
+        assertFalse(EntrenoFiltro.esperarDistancia("Running (trotadora)", 0.0, 180))
+        assertFalse(EntrenoFiltro.esperarDistancia("Calistenia", 0.0, 10))
+    }
 }

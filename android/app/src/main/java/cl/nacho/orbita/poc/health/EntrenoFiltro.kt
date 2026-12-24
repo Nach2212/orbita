@@ -40,6 +40,10 @@ object EntrenoFiltro {
         else -> "Otro ($codigo)"
     }
 
+    /** La distancia de un trote puede llegar después que la sesión: se espera hasta 2 horas antes de guardarlo en cero. */
+    fun esperarDistancia(tipo: String, km: Double, retrasoMin: Long): Boolean =
+        tipo.startsWith("Running") && km <= 0.0 && retrasoMin < 120
+
     data class EntrenoCapturado(
         val huella: String,
         val origen: String,

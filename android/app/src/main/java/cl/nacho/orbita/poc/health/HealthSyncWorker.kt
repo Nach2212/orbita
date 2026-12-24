@@ -3,6 +3,7 @@ package cl.nacho.orbita.poc.health
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import cl.nacho.orbita.poc.red.Nube
 
 class HealthSyncWorker(
     appContext: Context,
@@ -15,6 +16,7 @@ class HealthSyncWorker(
             disparador = "worker_periodico",
             horasAtras = 48L
         )
+        if (!res.ok) Nube.enviarPendientes(applicationContext)   // el aire y la agenda no dependen de Health Connect
         return if (res.ok) Result.success() else Result.retry()
     }
 }

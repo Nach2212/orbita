@@ -1,9 +1,6 @@
 /**
- * PROPUESTA (sin publicar): reemplaza proyectos_() de Code.gs y agrega dos funciones de apoyo.
- * - "Terminado" y "Pausa" salen de enCurso y van en listas aparte.
- * - Encuentra "⚡ Siguiente Paso (1 Acción)", "📅 Fecha Paso", "Disciplina / Contexto" y el hito
- *   del mes que sea, porque busca la columna por una parte del nombre.
- * Sigue siendo solo lectura. Se prueba con: node --test pruebas/*.test.js
+ * ÓRBITA · Proyectos (lectura de "Manejo de fondos").
+ * Terminado y Pausa van aparte. Las columnas con emoji o con el mes en el nombre se buscan por una parte del nombre.
  */
 
 // Índice de la columna: primero el nombre exacto; si no, el único encabezado que lo contiene.

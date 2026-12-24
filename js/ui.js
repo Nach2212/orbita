@@ -181,6 +181,7 @@
     // marcas de hora cada 6 h
     const marcas = []; const d0 = new Date(ini); d0.setMinutes(0, 0, 0);
     for (let t = d0.getTime() + 3600e3; t < fin; t += 3600e3) if (new Date(t).getHours() % 6 === 0) marcas.push(t);
+    const noches = [ini, fin].map((t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return [Math.max(ini, d.getTime()), Math.min(fin, d.getTime() + 8 * 36e5)]; }).filter(([a, b]) => b - a > 36e5);
     // marcas redondas: 100, 200, 250, 500… según el rango
     const bruto = (hi - lo) / 4, mag = Math.pow(10, Math.floor(Math.log10(bruto)));
     const paso = [1, 2, 2.5, 5, 10].map((f) => f * mag).find((s) => s >= bruto);
@@ -188,10 +189,12 @@
 
     contenedor.innerHTML = `<svg class="grafico" viewBox="0 0 ${W} ${H}" role="img" aria-label="${cfg.nombre} en las últimas 24 horas">
       <defs><linearGradient id="gradArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22D3EE" stop-opacity=".28"/><stop offset="1" stop-color="#22D3EE" stop-opacity="0"/></linearGradient></defs>
+      ${noches.map(([a, b]) => `<rect class="banda-noche" x="${X(a)}" y="${T}" width="${X(b) - X(a)}" height="${H - T - B}"/><text class="eje" x="${X(a) + 4}" y="${T + 10}">noche</text>`).join('')}
+      ${campo === 'co2' && hi > 1200 ? `<rect class="banda-ventilar" x="${L}" y="${T}" width="${W - L - R}" height="${Y(1200) - T}"/><text class="eje" x="${W - R - 4}" y="${Y(1200) - 5}" text-anchor="end">ventilar</text>` : ''}
       ${yTicks.map((v) => `<line class="rejilla" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="eje" x="${L - 6}" y="${Y(v) + 3}" text-anchor="end">${Number.isInteger(+v.toFixed(6)) ? Math.round(v) : v.toFixed(1)}</text>`).join('')}
       ${cfg.umbrales.filter(([v]) => v > lo && v < hi).map(([v, c]) => `<line class="umbral" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${c}"/>`).join('')}
       ${marcas.map((t) => `<text class="eje" x="${X(t)}" y="${H - 6}" text-anchor="middle">${new Date(t).getHours()}:00</text>`).join('')}
-      <path class="area" d="${area}"/><path class="linea" d="${linea}"/>
+      <path class="area" d="${area}"/><path class="linea traza-op" d="${linea}"/>
       <g class="cursor-g" visibility="hidden"><line class="cursor" y1="${T}" y2="${H - B}"/><circle class="punto" r="4"/></g>
       <rect x="${L}" y="0" width="${W - L - R}" height="${H}" fill="transparent" class="zona"/>
     </svg>`;
@@ -214,10 +217,39 @@
 
   // ---------- avisos ----------
   let tt;
-  function toast(msg) {
+  function toast(msg, boton) {
     const el = document.getElementById('toast');
     el.textContent = msg; el.classList.add('visible');
-    clearTimeout(tt); tt = setTimeout(() => el.classList.remove('visible'), 3200);
+    if (boton) {
+      const b = document.createElement('button'); b.className = 'enlace'; b.textContent = boton.texto;
+      b.onclick = () => { el.classList.remove('visible'); boton.hacer(); }; el.append(b);
+    }
+    clearTimeout(tt); tt = setTimeout(() => { el.classList.remove('visible'); el.textContent = ''; }, boton ? 8000 : 3200);
+  }
+  // Formulario en el diálogo. No se cierra hasta que el cerebro diga que quedó: si algo falla, lo escrito sigue ahí.
+  function formulario({ titulo, nota, campos, si, otra, enviar, alOtra }) {
+    const d = document.getElementById('dialogo');
+    const campo = (c) => {
+      const id = 'f-' + c.id, v = c.valor == null ? '' : c.valor;
+      if (c.casilla) return `<label class="campo casilla" data-campo="${c.id}"><input type="checkbox" id="${id}"> ${esc(c.nombre)}</label>`;
+      return `<label class="campo" data-campo="${c.id}"><span>${esc(c.nombre)}</span>${c.opciones
+        ? `<select id="${id}">${c.opciones.map(([k, t]) => `<option value="${esc(k)}" ${String(k) === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`
+        : `<input id="${id}" type="${c.tipo || 'text'}" ${c.numero ? 'inputmode="numeric"' : ''} value="${esc(v)}" autocomplete="off" maxlength="120">`}</label>`;
+    };
+    d.innerHTML = `<form><h2>${esc(titulo)}</h2>${nota ? `<p>${esc(nota)}</p>` : ''}${campos.map(campo).join('')}<p class="lv-crit" role="alert"></p>
+      <div class="botones"><button type="button" class="btn" data-no>Cancelar</button>${otra ? `<button type="button" class="btn" data-otra>${esc(otra)}</button>` : ''}<button class="btn primario">${esc(si)}</button></div></form>`;
+    const f = d.querySelector('form'), error = f.querySelector('[role=alert]'), botones = [...f.querySelectorAll('button')];
+    const leer = () => Object.fromEntries(campos.map((c) => { const el = f.querySelector('#f-' + c.id); return [c.id, c.casilla ? el.checked : c.numero ? el.value.replace(/[^\d]/g, '') : el.value.trim()]; }));
+    const mostrar = () => { const x = leer(); campos.forEach((c) => { if (c.si) f.querySelector(`[data-campo="${c.id}"]`).hidden = !c.si(x); }); };
+    const correr = async (fn) => {
+      botones.forEach((b) => { b.disabled = true; }); error.textContent = '';
+      try { await fn(); d.close(); } catch (e) { error.textContent = e.message; } finally { botones.forEach((b) => { b.disabled = false; }); }
+    };
+    f.onchange = mostrar; mostrar();
+    f.onsubmit = (e) => { e.preventDefault(); correr(() => enviar(leer())); };
+    f.querySelector('[data-no]').onclick = () => d.close();
+    if (otra) f.querySelector('[data-otra]').onclick = () => correr(alOtra);
+    d.onclose = null; d.showModal();
   }
   function confirmar(titulo, html, si = 'Sí', no = 'Cancelar') {
     const d = document.getElementById('dialogo');
@@ -230,5 +262,5 @@
     });
   }
 
-  window.OrbitaUI = { esc, hora, fechaLarga, hace, dentroDe, mismoDia, nivelDe, DESCONECTADO_MS, estadoAparato, plata, urgencia, enlace, falta, kpler, iconoClima, textoClima, consejoRopa, grafico, toast, confirmar };
+  window.OrbitaUI = { esc, hora, fechaLarga, hace, dentroDe, mismoDia, nivelDe, DESCONECTADO_MS, estadoAparato, plata, urgencia, enlace, falta, kpler, iconoClima, textoClima, consejoRopa, grafico, toast, confirmar, formulario };
 })();

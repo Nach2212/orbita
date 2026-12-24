@@ -2,6 +2,8 @@
 (function () {
   const C = window.ORBITA_CONFIG;
   const params = new URLSearchParams(location.search);
+  // Dentro de la app Android no hay login: el teléfono habla con el cerebro usando su propia llave, que esta página nunca ve.
+  const NATIVO = window.OrbitaNativo || null;
   const DEMO = params.has('demo') || C.CEREBRO_URL.startsWith('PEGA_');
   const K_TOKEN = 'orbita.token', K_CACHE = 'orbita.cache.';
 
@@ -85,9 +87,26 @@
     } finally { clearTimeout(reloj); }
   }
 
+  // ---------- por la app Android ----------
+  const esperandoNativo = {}; let nPedido = 0;
+  window.__orbitaRespuesta = (id, texto) => { const ok = esperandoNativo[id]; delete esperandoNativo[id]; if (ok) ok(texto); };
+  async function pedirNativo(cuerpo) {
+    const texto = await new Promise((ok) => { const id = ++nPedido; esperandoNativo[id] = ok; NATIVO.pedir(id, JSON.stringify(cuerpo)); });
+    let j; try { j = JSON.parse(texto); } catch (e) { throw new Error('el cerebro respondió algo que no son datos'); }
+    if (j.error === 'red') throw new Error(j.detalle);   // sin código: accion() lo reintenta una vez
+    if (j.error === 'sin_acceso') throw Object.assign(new Error('la llave de este celular ya no sirve. Conéctalo de nuevo en Ajustes'), { codigo: 'llave' });
+    if (!j.ok) throw Object.assign(new Error(j.detalle || j.error), { codigo: j.error });
+    return j;
+  }
+
   // ---------- llamada al cerebro ----------
   async function llamar(accion, extra) {
-    if (DEMO) return window.OrbitaDemo.responder(accion, extra);
+    if (DEMO) {
+      const r = await window.OrbitaDemo.responder(accion, extra);
+      if (!r.ok) throw Object.assign(new Error(r.detalle || r.error), { codigo: r.error });
+      return r;
+    }
+    if (NATIVO) return pedirNativo({ accion, ...extra });
     let token = tokenVigente() || await pedirToken();
     if (!token) throw Object.assign(new Error('Necesitas entrar'), { codigo: 'sin_login' });
     const j = await pedirAlCerebro({ token, accion, ...extra });
@@ -97,6 +116,17 @@
     }
     if (!j.ok) throw Object.assign(new Error(j.detalle || j.error), { codigo: j.error });
     return j;
+  }
+
+  // ---------- cambios: cada uno lleva su número, así un reintento por mala señal no lo repite ----------
+  async function accion(nombre, datos) {
+    const pedido = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
+    try { return await llamar(nombre, { datos, pedido }); }
+    catch (e) {
+      if (e.codigo === 'accion_desconocida') throw new Error('El cerebro publicado todavía no sabe hacer esto.');
+      if (e.codigo) throw e;
+      return llamar(nombre, { datos, pedido });
+    }
   }
 
   // ---------- datos con memoria: abre al tiro con lo último guardado ----------
@@ -112,11 +142,13 @@
 
   window.OrbitaAPI = {
     DEMO,
+    NATIVO,
     tokenVigente,
     prepararGoogle,
     alEntrar(fn) { avisarEntrada = fn; },
     hayMemoria: () => !!leer(K_CACHE + 'todo'),
     llamar,
+    accion,
     todo,
     salir() { borrar(K_TOKEN); Object.keys(localStorage).filter((k) => k.startsWith(K_CACHE)).forEach(borrar); if (window.google) google.accounts.id.disableAutoSelect(); },
     orden: (aparato, orden) => llamar('orden', { aparato, orden }),

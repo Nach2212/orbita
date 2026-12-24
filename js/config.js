@@ -8,3 +8,8 @@ window.ORBITA_CONFIG = {
   // cada cuánto se actualiza sola mientras la tienes abierta
   REFRESCO_SEG: 60,
 };
+// Solo en el PC (localhost): ?cerebro=<url> prueba otra implementación sin tocar la publicada.
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+  const u = new URLSearchParams(location.search).get('cerebro') || '';
+  if (/^(https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec|http:\/\/127\.0\.0\.1:\d+\/)$/.test(u)) window.ORBITA_CONFIG.CEREBRO_URL = u;
+}

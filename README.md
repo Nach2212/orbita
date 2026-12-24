@@ -1,9 +1,9 @@
 # Órbita 🪐
 
-App web personal: casa (sensores y aparatos), y más adelante finanzas, deporte y proyectos, en un solo lugar.
+App web personal: agenda, casa, finanzas, ejercicio y proyectos, en un solo lugar.
 Funciona dentro y fuera de casa, se instala en el celular y solo entra tu cuenta de Google.
 
-- **Demo sin configurar nada:** `python -m http.server 8000` y abre `http://localhost:8000/?demo=1` (`?demo=completo` agrega prioridades y deporte)
+- **Demo sin configurar nada:** `python -m http.server 8000` y abre `http://localhost:8000/?demo=1` (`?demo=completo` muestra todo: avisos del banco, cobros, ejercicio y deshacer)
 - **Diseño completo:** documento "Órbita · Documento de diseño"
 
 ## Cómo está armado
@@ -17,11 +17,12 @@ Aparatos ESP32 ──HTTP──> ThingSpeak <──── Cerebro (Apps Script) 
 | Carpeta | Qué es |
 | --- | --- |
 | `/` | La app (HTML + CSS + JS, sin compilar nada) |
-| `js/vistas/` | Una vista por archivo: hoy, casa, finanzas, proyectos |
+| `js/vistas/` | Una vista por archivo: hoy, casa, finanzas, ejercicio, proyectos, estado |
 | `js/datos.js` | Reglas sin pantalla: plazos, prioridades, qué proyecto está activo |
-| `pruebas/` | Tests: `node --test "pruebas/*.test.js"` |
-| `android/` | App de prueba, sin internet |
-| `cerebro/` | Código del Apps Script. `Config.gs` (con tus claves) **nunca** se sube. `cerebro/propuestas/` son cambios sin publicar |
+| `js/acciones.js` | Lo que se cambia con un toque, con su Deshacer |
+| `pruebas/` | Tests; el cerebro corre completo contra un Google simulado: `node --test "pruebas/*.test.js"` |
+| `android/` | App del celular: `prueba` (sin internet) y `completa` (manda avisos del banco y entrenos al cerebro; trae widget de inicio) |
+| `cerebro/` | Código del Apps Script. `Config.gs` (con tus claves) **nunca** se sube. Para actualizarlo: `cerebro/PASOS.md` |
 
 Nada de este repositorio es secreto: el Client ID de Google y la URL del cerebro son públicos por diseño;
 el cerebro rechaza a cualquiera que no sea tu cuenta.
@@ -56,7 +57,7 @@ Al cambiar un archivo de la app, sube `VERSION` en `sw.js`.
 
 ### 4 · El cerebro (Apps Script)
 1. [script.google.com](https://script.google.com) → **Proyecto nuevo** → nómbralo `Órbita cerebro`.
-2. Pega `cerebro/Code.gs` en `Código.gs`.
+2. Pega `cerebro/Code.gs` en `Código.gs` y crea un archivo por cada otro `.gs` de `cerebro/` (menos `Config`).
 3. Crea un archivo **Config.gs**, pega `cerebro/Config.ejemplo.gs` y **llena tus valores** (correo, Client ID, claves de ThingSpeak, tema de ntfy).
 4. ⚙️ **Configuración del proyecto → Mostrar "appsscript.json"** → pega `cerebro/appsscript.json`.
 5. Elige la función **`instalar`** → ▶ Ejecutar → acepta los permisos. Crea la planilla "Órbita · datos" y los activadores.

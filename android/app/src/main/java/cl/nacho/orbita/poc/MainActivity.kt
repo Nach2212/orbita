@@ -19,6 +19,7 @@ import androidx.lifecycle.lifecycleScope
 import cl.nacho.orbita.poc.health.HealthSyncManager
 import cl.nacho.orbita.poc.health.HealthSyncScheduler
 import cl.nacho.orbita.poc.notificaciones.BancoNotificationListenerService
+import cl.nacho.orbita.poc.red.Nube
 import cl.nacho.orbita.poc.storage.ArchivoLocalStore
 import cl.nacho.orbita.poc.storage.EntrenosEnDrive
 import cl.nacho.orbita.poc.ui.Colores
@@ -58,10 +59,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var txtAvisos: TextView
 
     private var refresco: Job? = null
+    private lateinit var nube: () -> Unit
 
     private val requestHealthPermissions: ActivityResultLauncher<Set<String>> =
-        registerForActivityResult(PermissionController.createRequestPermissionResultContract()) {
-            actualizar()
+        registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { otorgados ->
+            // con los permisos recién dados se revisa al tiro: así no queda en pantalla el error de la revisión anterior
+            if (otorgados.containsAll(HealthSyncManager.PERMISOS_BASE)) sincronizar() else actualizar()
         }
 
     private val elegirArchivo = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -85,8 +88,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun construirPantalla() = Pantalla(this).run {
-        titulo("Órbita, prueba")
-        texto("La app no tiene internet. Los avisos del banco no salen de este teléfono salvo que exportes el resumen.", arriba = 4)
+        titulo(getString(R.string.app_name))
+        texto(Nube.NOTA, arriba = 4)
+        nube = Nube.seccion(this@MainActivity, this)
 
         seccion("Permisos")
         filaBateria = fila("Batería sin restricciones") { pedirExencionBateria() }
@@ -95,7 +99,7 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
         notaSamsung = texto(
-            "Si Samsung dice «Ajustes restringidos»: Ajustes, Aplicaciones, Órbita PoC, " +
+            "Si Samsung dice «Ajustes restringidos»: Ajustes, Aplicaciones, ${getString(R.string.app_name)}, " +
                 "menú ⋮, Permitir ajustes restringidos."
         )
 
@@ -191,6 +195,7 @@ class MainActivity : AppCompatActivity() {
             pintarEntrenos(stats, entrenos)
             pintarDrive()
             pintarAvisos(stats, avisos)
+            nube()
         }
     }
 

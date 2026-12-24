@@ -10,6 +10,7 @@ import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
+import cl.nacho.orbita.poc.red.Nube
 import cl.nacho.orbita.poc.storage.ArchivoLocalStore
 import cl.nacho.orbita.poc.storage.EntrenosEnDrive
 import cl.nacho.orbita.poc.util.JsonUtil
@@ -133,6 +134,8 @@ object HealthSyncManager {
                         distanciaKm = (agg[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: 0.0) / 1000.0
                     }
 
+                    if (EntrenoFiltro.esperarDistancia(tipo, distanciaKm, TiempoChile.minutosEntre(session.endTime, ahora))) continue
+
                     val capturado = EntrenoFiltro.EntrenoCapturado(
                         huella = huella,
                         origen = origen,
@@ -166,6 +169,7 @@ object HealthSyncManager {
             registrarLog(store, disparador, samsungNuevos, descartadosNuevos, true, "")
             store.registrarSyncHc(true, msg)
             EntrenosEnDrive(context).copiar(store)
+            Nube.enviarPendientes(context)
             ResultadoSync(true, samsungNuevos, descartadosNuevos, msg)
         } catch (se: SecurityException) {
             val msg = "Permiso denegado en segundo plano: ${se.message}"

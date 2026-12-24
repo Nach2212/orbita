@@ -18,18 +18,21 @@ const NIVEL = { warn: 800, bad: 1200, crit: 2000 };
 // Entrada
 // ============================================================
 function doGet() {
-  return json_({ ok: true, app: 'Órbita cerebro', version: 1 });
+  return json_({ ok: true, app: 'Órbita cerebro', version: 2 });
 }
 
 function doPost(e) {
   try {
     const req = JSON.parse(e.postData.contents || '{}');
-    const yo = verificar_(req.token);
-    if (!yo) return json_({ ok: false, error: 'sin_acceso' });
+    const quien = quien_(req);                                    // tu cuenta, o la llave de un equipo
+    if (!quien) return json_({ ok: false, error: 'sin_acceso' });
+    if (!quien.puede(req.accion)) return json_({ ok: false, error: 'no_permitido', detalle: 'Este equipo no puede hacer eso.' });
+    if (Object.prototype.hasOwnProperty.call(ACCIONES, req.accion)) return json_(ejecutar_(quien.nombre, req.accion, req));
 
     switch (req.accion) {
-      case 'yo':    return json_({ ok: true, email: yo });
+      case 'yo':    return json_({ ok: true, email: quien.email });
       case 'todo':  return json_({ ok: true, ahora: Date.now(), ...todo_() });
+      case 'resumen': return json_({ ok: true, ...resumen_() });
       case 'orden': return json_(orden_(req.aparato, req.orden));
       default:      return json_({ ok: false, error: 'accion_desconocida' });
     }
@@ -91,7 +94,7 @@ function todo_() {
   try { finanzas = finanzas_(); } catch (e) { finanzas = { ok: false, falta: 'no pude leer tu planilla: ' + e.message }; }
   let proyectos;
   try { proyectos = proyectos_(); } catch (e) { proyectos = { ok: false, falta: 'no pude leer tus proyectos: ' + e.message }; }
-  return { aparatos: casa.concat(soloAcciones), clima: clima_(), eventos: eventos_(), finanzas, proyectos };
+  return { aparatos: casa.concat(soloAcciones), clima: clima_(), eventos: eventos_(), finanzas, proyectos, ...extras_() };
 }
 
 // ---------- registro de aparatos (hoja "Aparatos") ----------
@@ -250,6 +253,7 @@ function cadaDiezMinutos() {
     }
   });
   try { agendaAKpler_(); } catch (e) { console.error('agenda', e); }
+  try { rondas_(); } catch (e) { console.error('rondas', e); }      // plan B, salud (Dia.gs)
 }
 
 // ---------- historial: detalle 7 días en "Historial", promedio por hora para siempre en "Horas" ----------
@@ -300,6 +304,11 @@ function alertaAire_(a) {
   const ps = feed24h_(a).crudo.filter(p => p.co2 !== null && p.t > Date.now() - 15 * 60000);
   if (ps.length < 5) return;                              // sin datos suficientes: no adivina
   const co2 = ps.map(p => p.co2), ultimo = co2[co2.length - 1];
+  // antes de dormir: de noche las alertas callan, así que si ya viene cargado se avisa una vez entre 22 y 24 h
+  if (horaLocal_(Date.now()) >= 22 && co2.every(v => v > 900) && props.getProperty(kAvisado) !== '1' && props.getProperty('dormir_' + a.id) !== diaLocal_(Date.now())) {
+    avisar_('Ventila antes de dormir', ultimo + ' ppm en ' + (a.lugar || a.nombre).toLowerCase() + '. De noche sube más.', 'zzz');
+    props.setProperty('dormir_' + a.id, diaLocal_(Date.now()));
+  }
   let ahora = antes;
   if (co2.slice(-5).every(v => v > NIVEL.crit)) ahora = 'critico';
   else if (co2.every(v => v > NIVEL.bad)) ahora = (antes === 'critico' && ultimo > NIVEL.bad) ? 'critico' : 'malo';
@@ -451,7 +460,7 @@ function movimientosMes_(hoja) {
     if (!tipo || !m) continue;
     const f = v[r][c.fecha];
     movs.push({
-      fecha: f instanceof Date ? f.getTime() : null, tipo: normalizar_(tipo),
+      fecha: ms_(f), tipo: normalizar_(tipo),
       categoria: String(v[r][c.categoria] || 'Sin categoría').trim(),
       desc: c.descripcion !== undefined ? String(v[r][c.descripcion] || '').trim() : '', monto: m,
     });
@@ -541,12 +550,20 @@ function finanzas_() {
   const out = {
     ok: true, mes: tituloMes, dia, diasMes, ...res, grupos, categorias, cuentas,
     historia: historia.slice(-6),
+    porDia: gastoPorDia_(mes.movs),
     ultimos: mes.movs.slice(-5).reverse(),
     consejos: consejosPlata_(res, grupos, categorias, dia / diasMes),
     gruposSinDefinir: tp.ok ? [] : ['hoja Presupuesto'],
   };
   cache.put('finanzas', JSON.stringify(out), 300);   // 5 min: si editas la planilla, se ve al rato
   return out;
+}
+
+// Para la curva del mes: solo los gastos que tienen fecha.
+function gastoPorDia_(movs) {
+  const d = {};
+  movs.filter(m => m.tipo === 'gasto' && m.fecha).forEach(m => { const n = Number(Utilities.formatDate(new Date(m.fecha), TZ, 'd')); d[n] = (d[n] || 0) + m.monto; });
+  return Object.keys(d).map(n => ({ dia: Number(n), gasto: d[n] })).sort((a, b) => a.dia - b.dia);
 }
 
 // Consejos por reglas (sin IA): cortos, concretos, con número
@@ -586,22 +603,13 @@ function finanzasDiario() {
   if (f.ok) {
     const ocio = f.grupos.find(g => g.id === 'ocio');
     if (ocio && ocio.tope > 0 && ocio.usado >= 0.8 * ocio.tope && props.getProperty('ocio80') !== claveMes) {
-      avisar_('Ocio al ' + Math.round(ocio.usado / ocio.tope * 100) + '%', 'Te quedan $' + Math.max(0, Math.round(ocio.tope - ocio.usado)).toLocaleString('es-CL') + ' de Ocio para el resto del mes.', 'moneybag');
+      avisar_('Ocio pasó el 80%', 'Revisa Finanzas en Órbita.', 'moneybag');
       props.setProperty('ocio80', claveMes);
     }
   }
   // resumen el día 1: cómo cerró el mes anterior
   if (dia === 1 && props.getProperty('resumen') !== claveMes) {
-    const ss = SpreadsheetApp.openById(CONFIG.FINANZAS_ID);
-    const ant = new Date(ahora.getFullYear(), ahora.getMonth() - 1, 15);
-    const hoja = pestanaDelMes_(ss, ant);
-    if (hoja) {
-      const m = movimientosMes_(hoja);
-      if (m.ok) {
-        const r = resumenMovs_(m.movs);
-        avisar_('Así cerró ' + MESES[ant.getMonth()], 'Entró $' + Math.round(r.ingresos).toLocaleString('es-CL') + ', gastaste $' + Math.round(r.gastos).toLocaleString('es-CL') + '. Ahorraste ' + Math.round(r.ahorro * 100) + '%.', 'bar_chart');
-      }
-    }
+    avisar_('Cerró el mes', 'Mira cómo te fue en Finanzas.', 'bar_chart');
     props.setProperty('resumen', claveMes);
   }
 }
@@ -641,39 +649,7 @@ function fondosAbiertos_(ss) {
   return out.sort((a, b) => a.fecha - b.fecha);
 }
 
-function proyectos_() {
-  if (!CONFIG.PROYECTOS_ID) return { ok: false, falta: 'falta PROYECTOS_ID en Config.gs' };
-  const cache = CacheService.getScriptCache(), c = cache.get('proyectos');
-  if (c) return JSON.parse(c);
-  const ss = SpreadsheetApp.openById(CONFIG.PROYECTOS_ID);
-  const fondos = fondosAbiertos_(ss);
-  const hoja = ss.getSheetByName('Proyectos');
-  if (!hoja) return { ok: false, falta: 'no encuentro la pestaña "Proyectos"' };
-  const v = hoja.getDataRange().getValues(), e = encabezados_(v, ['Estado', 'Nombre del Proyecto']);
-  if (!e) return { ok: false, falta: 'en "Proyectos" no encuentro las columnas Estado y Nombre del Proyecto' };
-  const col = e.col, enCurso = [], ideas = [];
-  const base = (s) => normalizar_(s).replace(/_/g, ' ');
-  for (let r = e.fila + 1; r < v.length; r++) {
-    const nombre = String(v[r][col.nombre_del_proyecto] || '').trim();
-    if (!nombre) continue;
-    const estado = String(v[r][col.estado] || '').trim();
-    const p = { nombre, estado, disciplina: col.disciplina !== undefined ? String(v[r][col.disciplina] || '') : '',
-                descripcion: col.descripcion !== undefined ? String(v[r][col.descripcion] || '') : '' };
-    if (/idea/i.test(estado)) { ideas.push(p); continue; }
-    const manual = col.siguiente_paso !== undefined ? String(v[r][col.siguiente_paso] || '').trim() : '';
-    const fManual = col.fecha_paso !== undefined ? fechaDe_(v[r][col.fecha_paso]) : null;
-    const fondo = fondos.find(f => f.proyecto && (base(f.proyecto).indexOf(base(nombre)) >= 0 || base(nombre).indexOf(base(f.proyecto)) >= 0));
-    if (manual) p.paso = { texto: manual, fecha: fManual, dias: fManual ? dias_(fManual) : null, origen: 'tuyo' };
-    else if (fondo) p.paso = { texto: 'Postular a ' + fondo.organismo + (fondo.linea ? ' · ' + fondo.linea : ''), detalle: fondo.docs, fecha: fondo.fecha, dias: fondo.dias, enlace: fondo.enlace, origen: 'fondo' };
-    else p.paso = null;
-    enCurso.push(p);
-  }
-  // los que tienen fecha primero (más urgente arriba), después los sin paso
-  enCurso.sort((a, b) => (a.paso && a.paso.fecha ? a.paso.fecha : 9e15) - (b.paso && b.paso.fecha ? b.paso.fecha : 9e15));
-  const out = { ok: true, enCurso, ideas, fondos: fondos.slice(0, 8) };
-  cache.put('proyectos', JSON.stringify(out), 600);
-  return out;
-}
+// proyectos_() está en Proyectos.gs
 
 // alertas: fondo a 7 y a 2 días (una vez cada una)
 function proyectosDiario() {

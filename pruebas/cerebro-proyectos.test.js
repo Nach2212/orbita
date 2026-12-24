@@ -1,4 +1,4 @@
-// Corre la propuesta junto al Code.gs del repo con una planilla falsa (nunca toca Google).
+// Lectura de Manejo de fondos con una planilla falsa (nunca toca Google).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
@@ -9,7 +9,7 @@ function cerebro(filas) {
   const ctx = vm.createContext({ console, Date, CONFIG: { PROYECTOS_ID: 'x' },
     CacheService: { getScriptCache: () => ({ get: (k) => guardado[k] || null, put: (k, v) => { guardado[k] = v; } }) },
     SpreadsheetApp: { openById: () => ({ getSheetByName: (n) => (n === 'Proyectos' ? hoja(filas) : null) }) } });
-  for (const f of ['Code.gs', 'propuestas/proyectos.gs']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../cerebro', f), 'utf8'), ctx);
+  for (const f of ['Base.gs', 'Proyectos.gs', 'Code.gs']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../cerebro', f), 'utf8'), ctx);
   return JSON.parse(vm.runInContext('JSON.stringify(proyectos_())', ctx));
 }
 const CAB = ['', 'Bloque / Rol', 'Estado', 'Nombre del Proyecto', 'Disciplina / Contexto', '🎯 Hito de Enero', '⚡ Siguiente Paso (1 Acción)', '📅 Fecha Paso'];

@@ -57,6 +57,9 @@
     return cerca.length ? cerca : todos.slice(0, 1);
   }
 
+  const proximos = (p, ahora) => plazos(p, ahora).filter((x) => x.dias >= 0);
+  const vencidos = (p, ahora) => plazos(p, ahora).filter((x) => x.dias < 0);
+
   // ---------- agenda ----------
   const ENTRENO = /\bentren|\btrot(e|ar)|\brunning|\bcorrer\b|calisten|\bgym\b|gimnasio|\bpesas\b|handstand|\bnataci|\bciclismo/i;
   const esEntreno = (e) => ENTRENO.test(e.titulo || '');
@@ -92,11 +95,19 @@
     return { planB: true, por: '', lista };
   }
 
+  // ---------- entrenos ----------
+  const NOMBRES = { trote: 'Trote', cerro: 'Cerro', fuerza: 'Fuerza', movilidad: 'Movilidad', cardio: 'Cardio' };
+  const nombreEntreno = (x) => (x.grupo === 'trote' ? 'Trote' : /^otro/i.test(x.tipo || '') || !x.tipo ? NOMBRES[x.grupo] || 'Ejercicio' : x.tipo);
+  function ritmo(x) {
+    if (x.grupo !== 'trote' || !(x.km > 0.5) || !x.min) return '';
+    const s = Math.round(x.min * 60 / x.km); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' /km';
+  }
+
   // ---------- plata ----------
   // Un traspaso entre cuentas propias no es gasto ni ingreso.
   const signoMovimiento = (tipo) => (tipo === 'ingreso' ? '+' : tipo === 'gasto' ? '−' : '');
 
-  const api = { claveDia, diasHasta, diasDe, textoDias, grupoProyecto, separarProyectos, plazos, plazosCercanos, esEntreno, agenda, prioridades, signoMovimiento };
+  const api = { claveDia, diasHasta, diasDe, textoDias, grupoProyecto, separarProyectos, plazos, plazosCercanos, proximos, vencidos, esEntreno, agenda, prioridades, nombreEntreno, ritmo, signoMovimiento };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.OrbitaDatos = api;
 })(typeof window !== 'undefined' ? window : globalThis);

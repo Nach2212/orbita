@@ -1,6 +1,6 @@
 // ÓRBITA · la app: arranque, navegación y refresco. Cada pantalla vive en js/vistas/.
 (function () {
-  const C = window.ORBITA_CONFIG, API = window.OrbitaAPI, U = window.OrbitaUI, V = window.OrbitaVistas;
+  const C = window.ORBITA_CONFIG, API = window.OrbitaAPI, U = window.OrbitaUI, V = window.OrbitaVistas, A = window.OrbitaAcciones;
   const $ = (s, el = document) => el.querySelector(s);
   const params = new URLSearchParams(location.search);
   const desdeNfc = params.get('nfc');
@@ -10,22 +10,27 @@
     hoy: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     casa: '<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
     finanzas: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M7 15h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-    deporte: '<svg viewBox="0 0 24 24"><path d="M13 4a2 2 0 1 0 0 .1M9 21l2-6 3 2v4M7 12l3-4 4 1 2 3 3 1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    ejercicio: '<svg viewBox="0 0 24 24"><path d="M13 4a2 2 0 1 0 0 .1M9 21l2-6 3 2v4M7 12l3-4 4 1 2 3 3 1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     proyectos: '<svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   };
   const MODULOS = [
     { id: 'hoy', nombre: 'Hoy', activo: true, pintar: V.hoy },
     { id: 'casa', nombre: 'Casa', activo: true, pintar: V.casa },
     { id: 'finanzas', nombre: 'Finanzas', activo: true, pintar: V.finanzas },
-    { id: 'deporte', nombre: 'Deporte', activo: false, etapa: 3 },
+    { id: 'ejercicio', nombre: 'Ejercicio', activo: () => !!(datos && datos.deporte), pintar: V.ejercicio },   // aparece cuando el cerebro nuevo está publicado
     { id: 'proyectos', nombre: 'Proyectos', activo: true, pintar: V.proyectos },
+    { id: 'estado', nombre: 'Estado', activo: true, oculto: true, pintar: V.estado },   // se llega desde Hoy
   ];
-  const activos = () => MODULOS.filter((m) => m.activo);
+  const activos = () => MODULOS.filter((m) => (typeof m.activo === 'function' ? m.activo() : m.activo));
 
-  let datos = null, ultimaOk = 0, cargando = false, ultimoError = '';
+  let datos = null, ultimaOk = 0, cargando = false, otraVez = false, ultimoError = '';
 
   // ---------- arranque ----------
   async function iniciar() {
+    if (API.NATIVO) {   // la app Android trae sus archivos adentro
+      $('#telefono').hidden = false; $('#telefono').onclick = () => API.NATIVO.ajustes();
+      return entrarApp();
+    }
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
     if (API.DEMO) return entrarApp();
     API.alEntrar(entrarApp);
@@ -56,8 +61,9 @@
     if (yaDentro) { refrescar(); return; }   // al volver a entrar no se duplican los relojes ni los eventos
     yaDentro = true;
     pintarNav();
-    window.addEventListener('hashchange', () => { pintarNav(); pintar(); $('#vista').focus({ preventScroll: true }); window.scrollTo(0, 0); });
+    window.addEventListener('hashchange', () => { pintarNav(); entrar(); $('#vista').focus({ preventScroll: true }); window.scrollTo(0, 0); });
     $('#refrescar').onclick = () => refrescar(true);
+    A.alCambiar(() => refrescar());
     document.addEventListener('visibilitychange', () => { if (Date.now() - ultimaOk > 30e3) refrescarSolo(); });
     setInterval(refrescarSolo, C.REFRESCO_SEG * 1000);
     setInterval(pintarSync, 30e3);
@@ -69,8 +75,15 @@
 
   function pintarNav() {
     const actual = moduloActual();
-    $('#nav').innerHTML = activos().map((m) =>
+    $('#nav').innerHTML = activos().filter((m) => !m.oculto).map((m) =>
       `<a href="#${m.id}" ${m === actual ? 'aria-current="page"' : ''}>${ICONOS[m.id]}<span>${m.nombre}</span></a>`).join('');
+  }
+
+  // los gráficos se dibujan al abrir una sección; el refresco de cada minuto no vuelve a animar
+  let tEntrar;
+  function entrar() {
+    const v = $('#vista'); v.classList.add('entra'); pintar();
+    clearTimeout(tEntrar); tEntrar = setTimeout(() => v.classList.remove('entra'), 900);
   }
 
   function pintar() {
@@ -83,6 +96,7 @@
     // se repinta cada minuto: lo que estaba desplegado sigue desplegado
     const abiertos = [...v.querySelectorAll('details[open][data-plegable]')].map((x) => x.dataset.plegable);
     const m = moduloActual();
+    v.onclick = null;
     m.pintar(v, datos);
     if (m.id === 'hoy' && desdeNfc === 'buenosdias' && !nfcVisto()) v.insertAdjacentHTML('afterbegin', `<p class="buenosdias">Buenos días, ${U.esc(C.NOMBRE)}.</p>`);
     abiertos.forEach((id) => { const x = v.querySelector(`[data-plegable="${id}"]`); if (x) x.open = true; });
@@ -97,10 +111,10 @@
   function refrescarSolo() { if (!document.hidden && !$('#app').hidden) refrescar(); }
 
   async function refrescar(manual) {
-    if (cargando) return;
+    if (cargando) { otraVez = true; return; }
     cargando = true; $('#refrescar').classList.add('girando');
     try {
-      await API.todo((d) => { datos = d; pintar(); });
+      await API.todo((d) => { const primera = !datos; datos = d; pintarNav(); if (primera) entrar(); else pintar(); });
       ultimaOk = Date.now(); ultimoError = '';
       if (manual) U.toast('Actualizado');
     } catch (e) {
@@ -112,6 +126,7 @@
       console.error(e);
     } finally {
       cargando = false; $('#refrescar').classList.remove('girando'); pintarSync();
+      if (otraVez) { otraVez = false; refrescar(); }   // hubo un cambio mientras llegaban datos viejos
     }
   }
 

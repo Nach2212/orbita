@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Órbita</string>
+    <string name="notif_service_label">Órbita, avisos del banco</string>
+    <string name="widget_descripcion">Tu agenda, tus prioridades y lo que falta revisar.</string>
+    <string name="widget_aire_descripcion">CO₂, temperatura y si hay que ventilar.</string>
+    <string name="widget_plazos_descripcion">Lo que vence pronto y lo que te deben.</string>
+</resources>

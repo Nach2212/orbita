@@ -2,13 +2,18 @@ package cl.nacho.orbita.poc.ui
 
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.ArrayAdapter
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -123,6 +128,33 @@ class Pantalla(private val act: AppCompatActivity) {
         }
         columna.addView(fila)
         return Fila(fila, derecha)
+    }
+
+    /** Lista para elegir uno. Parte en "Elige" si no se pasa un valor inicial. */
+    fun elegir(nombre: String, opciones: List<Pair<String, String>>, inicial: String? = null): () -> String? {
+        texto(nombre, 14f, arriba = 16)
+        val conBlanco = if (inicial == null) listOf("" to "Elige") + opciones else opciones
+        val lista = Spinner(act).apply {
+            adapter = object : ArrayAdapter<String>(act, android.R.layout.simple_spinner_dropdown_item, conBlanco.map { it.second }) {
+                override fun getView(p: Int, v: View?, g: ViewGroup) = super.getView(p, v, g).also { (it as TextView).setTextColor(Colores.texto) }
+                override fun getDropDownView(p: Int, v: View?, g: ViewGroup) = super.getDropDownView(p, v, g).also { (it as TextView).setTextColor(Colores.texto) }
+            }
+            setPopupBackgroundDrawable(ColorDrawable(Colores.linea))
+            contentDescription = nombre
+            setSelection(conBlanco.indexOfFirst { it.first == inicial }.coerceAtLeast(0))
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(48))
+        }
+        columna.addView(lista)
+        return { conBlanco[lista.selectedItemPosition].first.ifBlank { null } }
+    }
+
+    fun campo(pista: String): EditText = EditText(act).apply {
+        hint = pista
+        textSize = 16f
+        setTextColor(Colores.texto)
+        setHintTextColor(Colores.tenue)
+        layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(16) }
+        columna.addView(this)
     }
 
     /** Acción en texto cian, con el alto mínimo para el dedo. */

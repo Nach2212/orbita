@@ -5,6 +5,7 @@ package cl.nacho.orbita.poc.util
  * corran sin depender de org.json de Android.
  */
 object JsonUtil {
+    private val ESCAPE = Regex("""\\(u[0-9a-fA-F]{4}|.)""")
 
     fun escapar(texto: String): String {
         val sb = StringBuilder(texto.length + 16)
@@ -44,13 +45,24 @@ object JsonUtil {
         return sb.toString()
     }
 
+    fun leerCampoNumero(lineaJson: String, clave: String): Double? =
+        Regex(""""${Regex.escape(clave)}"\s*:\s*(-?\d+(?:\.\d+)?)""").find(lineaJson)?.groupValues?.get(1)?.toDoubleOrNull()
+
+    fun leerCampoBool(lineaJson: String, clave: String): Boolean =
+        Regex(""""${Regex.escape(clave)}"\s*:\s*true""").containsMatchIn(lineaJson)
+
     /** Extrae un campo string de una línea JSON simple (sin parser completo). */
     fun leerCampoString(lineaJson: String, clave: String): String? {
         val patron = Regex(""""${Regex.escape(clave)}"\s*:\s*"((?:[^"\\]|\\.)*)"""")
         val match = patron.find(lineaJson) ?: return null
         return match.groupValues[1]
-            .replace("\\\"", "\"")
-            .replace("\\n", "\n")
-            .replace("\\\\", "\\")
+            .replace(ESCAPE) { m ->
+                when (val c = m.groupValues[1]) {
+                    "n" -> "\n"
+                    "r" -> "\r"
+                    "t" -> "\t"
+                    else -> if (c.length == 5) c.drop(1).toInt(16).toChar().toString() else c
+                }
+            }
     }
 }

@@ -28,6 +28,11 @@ const CONFIG = {
   // Proyectos: ID de tu planilla "Manejo de fondos"
   PROYECTOS_ID: '',
 
+  // Entrenos: ID de tu planilla "Registro fisico" y el formulario que la llena.
+  // url y campos son los mismos de C:\Nexo-Widgets\datos\entreno-config.json (formResponseUrl y campos).
+  REGISTRO_ID: '',
+  FORM_ENTRENO: { url: '', campos: { comoSalio: '', tipo: '', guardia: '', km: '', handstand: '', rpe: '', dolor: '', zona: '', notas: '' } },
+
   // Alertas al celular (app ntfy). Un nombre largo y difícil de adivinar.
   NTFY_TEMA: '',
 };

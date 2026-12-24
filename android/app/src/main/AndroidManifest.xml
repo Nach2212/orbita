@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- App 100% offline para Fase 0: sin permiso INTERNET -->
+    <!-- Sin permiso INTERNET: solo la variante "completa" lo agrega en su propio manifiesto -->
 
     <!-- Health Connect (Prueba 1) -->
     <uses-permission android:name="android.permission.health.READ_EXERCISE" />
@@ -28,12 +28,7 @@
 
         <activity
             android:name=".MainActivity"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:exported="false" />
 
         <!-- Explicación de uso de permisos para Health Connect -->
         <activity

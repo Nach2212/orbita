@@ -1,8 +1,10 @@
 package cl.nacho.orbita.poc.notificaciones
 
 import android.app.Notification
+import android.content.ComponentName
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import cl.nacho.orbita.poc.red.Nube
 import cl.nacho.orbita.poc.storage.ArchivoLocalStore
 import java.time.Instant
 
@@ -13,6 +15,11 @@ import java.time.Instant
 class BancoNotificationListenerService : NotificationListenerService() {
 
     private val store by lazy { ArchivoLocalStore(applicationContext) }
+
+    // Android a veces suelta el servicio (tras actualizar la app, por ejemplo): se pide de vuelta
+    override fun onListenerDisconnected() {
+        requestRebind(ComponentName(this, BancoNotificationListenerService::class.java))
+    }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
@@ -47,7 +54,7 @@ class BancoNotificationListenerService : NotificationListenerService() {
                 store.incrementarOtpsDescartados()
             }
             is NotificacionParser.ResultadoNotificacion.Capturada -> {
-                store.guardarSiNoExistePorHuella(store.archivoNotificaciones, res.huella, res.aJson())
+                if (store.guardarSiNoExistePorHuella(store.archivoNotificaciones, res.huella, res.aJson())) Nube.enviarPendientes(applicationContext)
                 store.registrarNotifBanco()
             }
         }
