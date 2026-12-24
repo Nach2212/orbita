@@ -4,7 +4,8 @@
     <string name="notif_service_label">Órbita, avisos del banco</string>
     <string name="widget_descripcion">Tu agenda, tus prioridades y lo que falta revisar.</string>
     <string name="widget_aire_descripcion">CO₂, temperatura y si hay que ventilar.</string>
-    <string name="widget_plazos_descripcion">Lo que vence pronto y lo que te deben.</string>
+    <string name="widget_plazos_descripcion">El plazo más cercano, con una luna que se oscurece mientras se acerca.</string>
+    <string name="widget_te_deben_descripcion">Lo que te deben, con Júpiter. Toca para ver tus cobros.</string>
     <string name="widget_atardecer_descripcion">El arco del sol: cuánta luz queda y a qué hora se pone, en Lebu o Concepción.</string>
     <string name="widget_marte_descripcion">Tu semana de entreno rumbo a Viña 42K: Marte y siete lunas.</string>
 </resources>

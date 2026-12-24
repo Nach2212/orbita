@@ -29,5 +29,8 @@ class WidgetLayoutsTest {
             assertTrue("$w x $h dp queda en ${w * e * h * e} px", w * e * h * e <= Widgets.MAX_PIXELES + 1)
         }
         assertTrue(Widgets.escalaSegura(100f, 50f, 2.625f) == 2.625f)   // uno chico se dibuja nítido
+        Widgets.ajustarTope(1080L * 2340L)                              // S23 FE
+        assertTrue("un 4 × 2 del S23 FE va a densidad completa", Widgets.escalaSegura(359f, 189f, 2.625f) == 2.625f)
+        assertTrue("un 2 × 2 del S23 FE va a densidad completa", Widgets.escalaSegura(168f, 189f, 2.625f) == 2.625f)
     }
 }

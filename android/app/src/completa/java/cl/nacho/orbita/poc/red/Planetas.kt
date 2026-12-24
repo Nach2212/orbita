@@ -39,6 +39,22 @@ class Lienzo(val ancho: Float, val alto: Float, densidad: Float) {
         c.drawRoundRect(RectF(0f, 0f, ancho, alto), radio, radio, pa)
     }
 
+    /** Texto en una línea que no pasa de [maxAncho] dp: lo que no cabe se corta con "…". */
+    fun textoCorto(t: String, x: Float, y: Float, tam: Float, color: Int, maxAncho: Float, alinear: Paint.Align = Paint.Align.LEFT, peso: Int = Typeface.NORMAL, medio: Boolean = false) {
+        val pa = android.text.TextPaint(relleno(color)).apply {
+            textSize = tam; textAlign = alinear
+            typeface = if (medio) Typeface.create("sans-serif-medium", Typeface.NORMAL) else Typeface.create(Typeface.DEFAULT, peso)
+        }
+        val corto = android.text.TextUtils.ellipsize(t, pa, max(1f, maxAncho), android.text.TextUtils.TruncateAt.END).toString()
+        c.drawText(corto, x, y, pa)
+    }
+
+    /** Ancho en dp de un texto. */
+    fun medir(t: String, tam: Float, peso: Int = Typeface.NORMAL, medio: Boolean = false): Float = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = tam
+        typeface = if (medio) Typeface.create("sans-serif-medium", Typeface.NORMAL) else Typeface.create(Typeface.DEFAULT, peso)
+    }.measureText(t)
+
     fun texto(t: String, x: Float, y: Float, tam: Float, color: Int, alinear: Paint.Align = Paint.Align.LEFT, peso: Int = Typeface.NORMAL) {
         val pa = relleno(color).apply { textSize = tam; textAlign = alinear; typeface = Typeface.create(Typeface.DEFAULT, peso); isFakeBoldText = false }
         c.drawText(t, x, y, pa)
@@ -148,6 +164,10 @@ object Tinta {
     val NOCHE_ARRIBA = Color.parseColor("#0F1830")
     val NOCHE_ABAJO = Color.parseColor("#080C18")
     val MARTE = Color.parseColor("#F0774A")
+    val CIAN = Color.parseColor("#22D3EE")
+    val AMBAR = Color.parseColor("#FBBF24")
+    val ROJO = Color.parseColor("#F87171")
+    val SOMBRA_LUNA = Color.parseColor("#2A344D")
     val CIELO_ARRIBA = Color.parseColor("#2E3748")
     val CIELO_ABAJO = Color.parseColor("#483E43")
 

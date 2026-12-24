@@ -36,7 +36,7 @@ internal fun tamano(manager: AppWidgetManager, id: Int, anchoBase: Int, altoBase
     val o = manager.getAppWidgetOptions(id)
     val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, anchoBase).takeIf { it > 0 } ?: anchoBase
     val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, altoBase).takeIf { it > 0 } ?: altoBase
-    return w.toFloat().coerceIn(120f, 600f) to h.toFloat().coerceIn(90f, 600f)
+    return w.toFloat().coerceIn(80f, 600f) to h.toFloat().coerceIn(40f, 600f)
 }
 
 /** Vuelve a dibujar los widgets que dependen de la hora (el sol se mueve aunque no haya internet). */
@@ -92,7 +92,7 @@ class WidgetAtardecer : AppWidgetProvider() {
         }
 
         fun dibujar(context: Context, w: Float, h: Float, c: Ciudad, ahora: Long): android.graphics.Bitmap {
-            val l = Lienzo(w, h, context.resources.displayMetrics.density)
+            val l = lienzo(context, w, h)
             l.fondo(Tinta.CIELO_ARRIBA, Tinta.CIELO_ABAJO)
             val hoy = LocalDate.now(TiempoChile.ZONA_CHILE).toEpochDay()
             val s = Sol.tramo(ahora, hoy, c.lat, c.lon)
@@ -195,9 +195,10 @@ class WidgetMarte : AppWidgetProvider() {
         }
 
         fun dibujar(context: Context, w: Float, h: Float, semana: List<Long>, marcados: Set<Long>, hoy: Long): android.graphics.Bitmap {
-            val l = Lienzo(w, h, context.resources.displayMetrics.density)
+            val l = lienzo(context, w, h)
             l.fondo(Tinta.NOCHE_ARRIBA, Tinta.NOCHE_ABAJO)
             val n = semana.count { it in marcados }
+            if (w < 200f) return chico(l, w, h, semana, marcados, hoy, n)
             // arriba a la izquierda: la cuenta de la semana
             l.texto(if (n > 0) "$n de $META" else "$META", 16f, 34f, 26f, Tinta.BLANCO, peso = Typeface.BOLD)
             val falta = META - n
@@ -238,6 +239,35 @@ class WidgetMarte : AppWidgetProvider() {
             }
             return l.imagen
         }
+
+        /** Marte en 2 × 2 (diseño mosaico): título, planeta al centro, la cuenta y los siete días abajo (los mismos lugares tocables). */
+        private fun chico(l: Lienzo, w: Float, h: Float, semana: List<Long>, marcados: Set<Long>, hoy: Long, n: Int): android.graphics.Bitmap {
+            val k = (h / 189f).coerceIn(0.6f, 1.3f)
+            l.texto("Entreno", 16f, 28f * min(1f, k), 12f, Tinta.TENUE)
+            val r = 24f * min(1f, k)
+            val cx = w / 2f; val cy = 64f * k
+            val rx = r * 1.85f; val ry = r * 0.5f; val inc = -14f
+            l.orbita(cx, cy, rx, ry, inc, Color.parseColor("#5F6B87"), atras = true)
+            l.planeta(cx, cy, r, Color.parseColor("#FFB48A"), Color.parseColor("#DE6233"), Color.parseColor("#5E1F0C"))
+            l.orbita(cx, cy, rx, ry, inc, Color.parseColor("#5F6B87"), atras = false)
+            val cuenta = if (n >= META) "semana lista" else if (n == 0) "$META por hacer" else "$n de $META"
+            l.textoCorto(cuenta, cx, cy + r + 30f * k, 20f, Tinta.BLANCO, w - 24f, Paint.Align.CENTER, Typeface.BOLD)
+            l.textoCorto("rumbo a Viña 42K", cx, cy + r + 47f * k, 11f, Tinta.TENUE, w - 24f, Paint.Align.CENTER)
+            val cw = (w - 24f) / 7f
+            val rr = min(8f, cw / 2f - 1.5f)
+            semana.forEachIndexed { i, d ->
+                val x = 12f + cw * (i + 0.5f); val y = h - 24f
+                val ok = d in marcados
+                when {
+                    ok -> l.c.drawCircle(x, y, rr, l.relleno(Tinta.MARTE))
+                    d == hoy -> l.c.drawCircle(x, y, rr - 1f, l.trazo(Tinta.MARTE, 2f))
+                    d < hoy -> l.c.drawCircle(x, y, rr - 0.5f, l.trazo(Color.parseColor("#7F8BA6"), 1.2f))
+                    else -> l.c.drawCircle(x, y, rr, l.relleno(Color.parseColor("#2A344D")))
+                }
+                l.texto(LETRAS[i], x, y + 3.2f, 9f, if (ok) Color.parseColor("#2A0E05") else Tinta.SUAVE, Paint.Align.CENTER, Typeface.BOLD)
+            }
+            return l.imagen
+        }
     }
 }
 
@@ -255,7 +285,7 @@ class ToqueWidget : BroadcastReceiver() {
 /** Aire de la pieza: un planeta que cambia de color con el CO₂. */
 object AirePlaneta {
     fun dibujar(context: Context, w: Float, h: Float, lugar: String, lectura: Aire.Lectura, detalle: String): android.graphics.Bitmap {
-        val l = Lienzo(w, h, context.resources.displayMetrics.density)
+        val l = lienzo(context, w, h)
         l.fondo(Tinta.NOCHE_ARRIBA, Tinta.NOCHE_ABAJO)
         val color = Color.parseColor(lectura.color)
         val ancho = w >= 200f
