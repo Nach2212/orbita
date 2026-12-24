@@ -66,6 +66,16 @@ abstract class WidgetOrbita(private val pagina: String) : AppWidgetProvider() {
 }
 
 object Widgets {
+    /** Píxeles máximos de una imagen de widget (~600 KB): una más grande puede no pasar al launcher y el widget queda en blanco. */
+    const val MAX_PIXELES = 150_000f
+
+    /** Escala de dibujo: la densidad de la pantalla, bajada lo justo para no pasar MAX_PIXELES. */
+    fun escalaSegura(ancho: Float, alto: Float, densidad: Float): Float {
+        if (ancho <= 0f || alto <= 0f) return densidad
+        val tope = kotlin.math.sqrt(MAX_PIXELES / (ancho * alto))
+        return minOf(densidad, tope).coerceAtLeast(0.5f)
+    }
+
     const val SIN_CONECTAR = "Abre la app para conectar con Órbita."
     private val HORA = DateTimeFormatter.ofPattern("HH:mm").withZone(TiempoChile.ZONA_CHILE)
 

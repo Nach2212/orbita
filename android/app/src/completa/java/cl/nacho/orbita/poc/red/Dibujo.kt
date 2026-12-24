@@ -10,7 +10,8 @@ import android.graphics.Path
 /** Dibujos de los widgets, con los mismos colores y formas que los gráficos de la app. Todo en dp. */
 class Dibujo(private val ancho: Float, private val alto: Float, densidad: Float) {
 
-    val imagen: Bitmap = Bitmap.createBitmap((ancho * densidad).toInt().coerceIn(1, 1600), (alto * densidad).toInt().coerceIn(1, 900), Bitmap.Config.ARGB_8888)
+    private val escala = Widgets.escalaSegura(ancho, alto, densidad)
+    val imagen: Bitmap = Bitmap.createBitmap((ancho * escala).toInt().coerceIn(1, 1600), (alto * escala).toInt().coerceIn(1, 900), Bitmap.Config.ARGB_8888)
     private val lienzo = Canvas(imagen).apply { scale(imagen.width / ancho, imagen.height / alto) }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
 

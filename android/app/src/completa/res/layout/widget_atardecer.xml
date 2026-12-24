@@ -8,12 +8,12 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:scaleType="fitXY" />
-    <!-- La hora de ahora: el teléfono la mueve solo, cada minuto -->
+    <!-- La hora de ahora: el teléfono la mueve solo, cada minuto. Rellenos con FrameLayout: un widget no acepta View suelto. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical">
-        <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="40" />
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="40" />
         <TextClock
             android:id="@+id/reloj"
             android:layout_width="match_parent"
@@ -25,6 +25,6 @@
             android:textColor="#FFFFFF"
             android:textSize="40sp"
             android:fontFamily="sans-serif-light" />
-        <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="60" />
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="60" />
     </LinearLayout>
 </FrameLayout>

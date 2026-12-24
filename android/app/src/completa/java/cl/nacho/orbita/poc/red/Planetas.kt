@@ -26,7 +26,8 @@ import kotlin.math.tan
  * Se dibujan enteros en una imagen; el tamaño va en dp y se escala a la pantalla.
  */
 class Lienzo(val ancho: Float, val alto: Float, densidad: Float) {
-    val imagen: Bitmap = Bitmap.createBitmap((ancho * densidad).toInt().coerceIn(1, 1400), (alto * densidad).toInt().coerceIn(1, 1400), Bitmap.Config.ARGB_8888)
+    private val escala = Widgets.escalaSegura(ancho, alto, densidad)
+    val imagen: Bitmap = Bitmap.createBitmap((ancho * escala).toInt().coerceIn(1, 1400), (alto * escala).toInt().coerceIn(1, 1400), Bitmap.Config.ARGB_8888)
     val c = Canvas(imagen).apply { scale(imagen.width / ancho, imagen.height / alto) }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
