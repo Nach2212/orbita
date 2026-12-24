@@ -31,6 +31,7 @@ abstract class WidgetOrbita(private val pagina: String) : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         pintar(context)
         Nube.enviarPendientes(context)
+        if (this is WidgetHoy) PintarWorker.programar(context)
     }
 
     /** Al cambiarle el tamaño se vuelve a dibujar a su medida. */
@@ -88,7 +89,9 @@ object Widgets {
     }
 
     /** Opacidad del fondo de todos los widgets, 0 (transparente) a 100 (sólido). Se guarda en el teléfono y sobrevive a las actualizaciones. */
-    fun opacidad(context: Context): Int = context.getSharedPreferences("widgets", Context.MODE_PRIVATE).getInt("opacidad", 100)
+    /** Opacidad de partida del fondo de los widgets: 50 % (lo eligió Nacho). */
+    const val OPACIDAD_INICIAL = 50
+    fun opacidad(context: Context): Int = context.getSharedPreferences("widgets", Context.MODE_PRIVATE).getInt("opacidad", OPACIDAD_INICIAL)
     fun ponerOpacidad(context: Context, v: Int) = context.getSharedPreferences("widgets", Context.MODE_PRIVATE).edit().putInt("opacidad", v.coerceIn(0, 100)).apply()
 
     const val SIN_CONECTAR = "Abre la app para conectar con Órbita."

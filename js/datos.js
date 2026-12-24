@@ -61,7 +61,7 @@
   const vencidos = (p, ahora) => plazos(p, ahora).filter((x) => x.dias < 0);
 
   // ---------- agenda ----------
-  const ENTRENO = /\bentren|\btrot(e|ar)|\brunning|\bcorrer\b|calisten|\bgym\b|gimnasio|\bpesas\b|handstand|\bnataci|\bciclismo/i;
+  const ENTRENO = /\bentren|\btrot(e|ar)|\brunning|\bcorrer\b|calisten|\bgym\b|gimnasio|\bpesas\b|handstand|\bnataci|\bnad(o|ar)\b|\bpiscina|\bciclismo|\bbici(cleta)?\b|\btriatl/i;
   const esEntreno = (e) => ENTRENO.test(e.titulo || '');
 
   function agenda(eventos, ahora = Date.now()) {

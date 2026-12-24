@@ -24,7 +24,7 @@
     const arriba = a ? `<p class="destacado ${poco ? 'lv-warn' : ''}">${horas(a.horas)} anoche</p>${poco ? `<p class="sub">Bajo tu mínimo de ${horas(s.minimo)}. Si hoy tienes un entreno fuerte, el plan te puede proponer moverlo.</p>` : ''}`
       : s.ultimo ? `<p class="vacio">Anoche todavía no llega. La última fue de ${horas(s.ultimo.horas)}, el ${diaMes(s.ultimo.fecha)}.</p>` : '<p class="vacio">Todavía no llega ninguna noche del reloj.</p>';
     const hay = (s.dias || []).some((x) => x.horas > 0);
-    return `<section class="sec"><h2>Sueño</h2>${arriba}${hay ? G.sueno(s.dias, s.minimo) : ''}${s.promedio ? `<p class="sub">Promedio de 7 noches: ${horas(s.promedio)}</p>` : ''}</section>`;
+    return `<section class="sec p-lila"><h2>Sueño</h2>${arriba}${hay ? G.sueno(s.dias, s.minimo) : ''}${s.promedio ? `<p class="sub">Promedio de 7 noches: ${horas(s.promedio)}</p>` : ''}</section>`;
   }
 
   // Cómo va este celular (solo dentro de la app): última lectura del reloj y qué falta si algo no llega.
@@ -34,7 +34,7 @@
     let e; try { e = JSON.parse(N.salud()); } catch (x) { return ''; }
     const hora = (iso) => (iso ? iso.slice(8, 10) + '/' + Number(iso.slice(5, 7)) + ' ' + iso.slice(11, 16) : '');
     const linea = (que, ok, error, nunca) => `<li><span class="que">${que}<small class="${error ? 'lv-warn' : ''}">${U.esc(error || (ok ? 'Leído del reloj: ' + hora(ok) : nunca))}</small></span></li>`;
-    return `<section class="sec"><h2>Este celular</h2><ul class="filas cortas">${linea('Entrenos', e.ejercicio_ok, e.ejercicio_error, 'Todavía no se lee. Revisa los permisos en Ajustes.')}${linea('Sueño', e.sueno_ok, e.sueno_error, 'Se lee la próxima vez que el celular mande a Órbita.')}</ul>
+    return `<section class="sec p-gris"><h2>Este celular</h2><ul class="filas cortas">${linea('Entrenos', e.ejercicio_ok, e.ejercicio_error, 'Todavía no se lee. Revisa los permisos en Ajustes.')}${linea('Sueño', e.sueno_ok, e.sueno_error, 'Se lee la próxima vez que el celular mande a Órbita.')}</ul>
       ${e.ejercicio_error || e.sueno_error ? '<button class="enlace" data-ajustes>Abrir ajustes</button>' : ''}</section>`;
   }
 
@@ -43,7 +43,7 @@
     if (!p || !p.ok) { v.innerHTML = `<header class="titulo"><h1>Ejercicio</h1></header>${U.falta('Tus entrenos necesitan algo', p && p.falta)}`; return; }
     const u = p.ultimo, hoy = D.agenda(d.eventos, ahora).hoy.find(D.esEntreno), semanas = p.semanas || [];
     const dias = p.dias || p.ultimos || [], meta = Number((String(p.meta || '').match(/(\d{1,3})\s*k/i) || [])[1]) || 0, largo = Math.max(0, ...dias.filter((x) => x.fecha > ahora - 28 * 864e5).filter((x) => x.grupo === 'trote').map((x) => x.km || 0));
-    v.innerHTML = `<header class="titulo"><h1>Ejercicio</h1>${p.meta ? `<p>${U.esc(p.meta)}</p>` : ''}</header>
+    v.innerHTML = `<header class="titulo"><h1>Ejercicio</h1>${p.meta ? `<p>Rumbo a ${U.esc(p.meta)}</p>` : ''}</header>
       ${u && u.dolor >= 6 ? `<p class="destacado lv-crit">Dolor ${u.dolor} de 10${u.zona ? ' en ' + U.esc(u.zona.toLowerCase()) : ''} en tu último registro. Hoy conviene descanso o movilidad.</p>` : ''}
       ${meta && largo ? `<section class="sec">${G.ruta(largo, meta)}</section>` : ''}
       <div class="dos"><div>

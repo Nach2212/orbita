@@ -50,6 +50,26 @@ object Mosaico {
         }
     }
 
+    /** Hora del día en Chile, con decimales (9,5 = 9:30). */
+    fun horaDelDia(ms: Long): Float = Instant.ofEpochMilli(ms).atZone(TiempoChile.ZONA_CHILE).let { it.hour + it.minute / 60f }
+
+    /** Horas de inicio de los eventos de hoy con hora (sin los de todo el día). */
+    fun eventosDeHoy(eventos: List<JSONObject>, ahora: Long): List<Float> {
+        val hoy = Instant.ofEpochMilli(ahora).atZone(TiempoChile.ZONA_CHILE).toLocalDate()
+        return eventos.filter { !it.optBoolean("todoElDia") }
+            .filter { Instant.ofEpochMilli(it.optLong("inicio")).atZone(TiempoChile.ZONA_CHILE).toLocalDate() == hoy }
+            .map { horaDelDia(it.optLong("inicio")) }.take(8)
+    }
+
+    /** Ángulo en la órbita del día: las 6:00 abajo al frente y una vuelta hasta las 24:00. */
+    fun angulo(hora: Float): Float = 90f + (hora.coerceIn(6f, 24f) - 6f) / 18f * 360f
+    private fun enFrente(a: Float): Boolean { val x = ((a % 360f) + 360f) % 360f; return x > 0f && x < 180f }
+    private fun marcaAhora(l: Lienzo, cx: Float, cy: Float, rx: Float, ry: Float, inc: Float, a: Float) {
+        val (x, y) = l.enOrbita(cx, cy, rx, ry, inc, a)
+        l.brillo(x, y, 9f, Color.argb(0x99, 0x22, 0xD3, 0xEE))
+        l.punto(x, y, 4.2f, Tinta.CIAN)
+    }
+
     fun haceCuanto(ultimo: Long, ahora: Long): String? {
         if (ultimo <= 0) return null
         val min = (ahora - ultimo) / 60_000
@@ -65,14 +85,28 @@ object Mosaico {
         val l = lienzo(context, w, h)
         l.fondo(Tinta.NOCHE_ARRIBA, Tinta.NOCHE_ABAJO)
         val rp = min(h * 0.2f, 30f)
-        val cx = 16f + rp * 1.3f; val cy = h / 2f
-        val rx = rp * 1.7f; val ry = rp * 0.45f; val inc = -18f
-        l.orbita(cx, cy, rx, ry, inc, Tinta.CIAN, atras = true)
-        l.planeta(cx, cy, rp, Color.parseColor("#9DD5FF"), Color.parseColor("#2F6FD6"), Color.parseColor("#0B1F55"), halo = Color.argb(0x40, 0x22, 0xD3, 0xEE))
-        l.orbita(cx, cy, rx, ry, inc, Tinta.CIAN, atras = false)
-
-        val x0 = cx + rp * 2.2f; val fin = w - 16f
+        val cx = 16f + rp * 1.55f; val cy = h / 2f
+        val rx = rp * 1.75f; val ry = rp * 0.5f; val inc = -18f
         val evs = with(Widgets) { r?.optJSONArray("eventos").objetos() }
+        // la órbita es el día, de 6 a 24 h: el punto cian es ahora, los blancos lo que viene hoy y los grises lo que ya pasó
+        val ahoraH = horaDelDia(ahora)
+        val puntos = eventosDeHoy(evs, ahora).map { it to (it < ahoraH) }
+        val orbitaColor = Color.argb(0x5A, 0x22, 0xD3, 0xEE)
+        fun dibujarPuntos(frente: Boolean) = puntos.forEach { (hh, paso) ->
+            val a = angulo(hh); if (enFrente(a) != frente) return@forEach
+            val (x, y) = l.enOrbita(cx, cy, rx, ry, inc, a)
+            l.punto(x, y, 3.2f, if (paso) Color.parseColor("#5F6B87") else Tinta.BLANCO)
+        }
+        l.orbita(cx, cy, rx, ry, inc, orbitaColor, atras = true)
+        dibujarPuntos(false)
+        val aAhora = angulo(ahoraH)
+        if (!enFrente(aAhora)) marcaAhora(l, cx, cy, rx, ry, inc, aAhora)
+        l.planeta(cx, cy, rp, Color.parseColor("#9DD5FF"), Color.parseColor("#2F6FD6"), Color.parseColor("#0B1F55"), halo = Color.argb(0x40, 0x22, 0xD3, 0xEE))
+        l.orbita(cx, cy, rx, ry, inc, orbitaColor, atras = false)
+        dibujarPuntos(true)
+        if (enFrente(aAhora)) marcaAhora(l, cx, cy, rx, ry, inc, aAhora)
+
+        val x0 = cx + rp * 2.25f; val fin = w - 16f
         val filas = if (r == null) emptyList() else filasAgenda(evs, ahora, n = max(1, min(3, floor((h - 44f) / 36f).toInt())))
         val nota = when {
             r == null -> Widgets.SIN_CONECTAR
@@ -103,6 +137,8 @@ object Mosaico {
     // ---------- 3. Plazo con luna (2 × 2) ----------
     /** Iluminada: más cerca, más oscura (como Plazos Luna del PC). */
     fun fase(dias: Long): Float = (dias / 16f).coerceIn(0.05f, 1f)
+    /** Parte del anillo de Plazos: 30 días o más = lleno. */
+    fun queda(dias: Long): Float = (dias / 30f).coerceIn(0f, 1f)
     fun textoDias(dias: Long): String = when (dias) { 0L -> "hoy"; 1L -> "1 día"; else -> "$dias días" }
 
     fun plazo(context: Context, w: Float, h: Float, r: JSONObject?, ultimoEnvio: Long, ahora: Long = System.currentTimeMillis()): Bitmap {
@@ -115,6 +151,8 @@ object Mosaico {
         val rl = 30f * min(1f, k)
         val cx = w / 2f; val cy = 72f * k
         val primero = plazos.firstOrNull()
+        // anillo: lo que queda hasta el plazo, lleno con 30 días o más; rojo con 3 días o menos
+        if (primero != null) l.anillo(cx, cy, rl + 9f, queda(primero.second), if (primero.second <= 3) Tinta.ROJO else Tinta.LUNA)
         l.luna(cx, cy, rl, primero?.let { fase(it.second) } ?: 1f, true, Tinta.LUNA, Tinta.SOMBRA_LUNA)
         var y = cy + rl + 22f * k
         val ancho = w - 32f
@@ -136,6 +174,9 @@ object Mosaico {
     }
 
     // ---------- 4. Te deben con Júpiter (2 × 1) ----------
+    /** Ángulos de las lunas de Te deben: una por cobro, hasta 5, repartidas en la órbita. */
+    fun lunasCobros(n: Int): List<Float> { val m = n.coerceIn(0, 5); return (0 until m).map { 25f + it * 360f / m } }
+
     fun pesos(n: Long): String = "$" + String.format(Locale.US, "%,d", n).replace(',', '.')
 
     fun teDeben(context: Context, w: Float, h: Float, r: JSONObject?, ultimoEnvio: Long, ahora: Long = System.currentTimeMillis()): Bitmap {
@@ -146,14 +187,24 @@ object Mosaico {
         val n = c?.optJSONArray("pendientes")?.length() ?: 0
         val hay = n > 0 && total > 0
         val rp = min(17f, h * 0.24f)
-        val cx = 16f + rp * 1.5f; val cy = h / 2f
+        val cx = 16f + rp * 1.6f; val cy = h / 2f
         val anillo = Color.argb(0xA0, 0xE8, 0xEC, 0xF5)
-        val rx = rp * 1.9f; val ry = rp * 0.4f; val inc = -10f
+        val rx = rp * 1.95f; val ry = rp * 0.55f; val inc = -10f
+        // una luna por cobro pendiente (hasta 5): cuando te pagan, esa luna se va
+        val angs = lunasCobros(n)
+        fun lunas(frente: Boolean) = angs.forEach { a ->
+            val x0a = ((a % 360f) + 360f) % 360f
+            if ((x0a > 0f && x0a < 180f) != frente) return@forEach
+            val (x, y) = l.enOrbita(cx, cy, rx, ry, inc, a)
+            l.punto(x, y, 3.4f, Color.parseColor("#FFF1D6"))
+        }
         l.orbita(cx, cy, rx, ry, inc, anillo, atras = true)
+        lunas(false)
         if (hay) l.planeta(cx, cy, rp, Color.parseColor("#FFE3B5"), Color.parseColor("#E0A060"), Color.parseColor("#6B3A12"), halo = Color.argb(0x30, 0xFB, 0xBF, 0x24))
         else l.planeta(cx, cy, rp, Color.parseColor("#9AA6BF"), Color.parseColor("#5B6479"), Color.parseColor("#2A344D"))
         l.orbita(cx, cy, rx, ry, inc, anillo, atras = false)
-        val x0 = cx + rp * 2.1f; val ancho = w - 12f - x0
+        lunas(true)
+        val x0 = cx + rp * 2.2f; val ancho = w - 12f - x0
         when {
             r == null -> l.textoCorto("Conecta Órbita", x0, cy + 5f, 13f, Tinta.TENUE, ancho)
             !hay -> {

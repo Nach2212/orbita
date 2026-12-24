@@ -75,8 +75,16 @@ button { font: inherit; color: inherit; }
 .buenosdias { margin: 0 0 4px; color: var(--cian); }
 
 /* ---------- secciones y filas ---------- */
-.sec { margin-bottom: 32px; }
-.sec h2 { font-size: 18px; font-weight: 600; margin: 0 0 4px; padding-bottom: 8px; border-bottom: 1px solid var(--linea); }
+/* Secciones (3.4): título grande con un punto de color, el dato importante a la derecha y más aire entre secciones. Sin cajas. */
+.sec { margin-bottom: 44px; --punto: var(--cian); }
+.sec h2 { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 10px; }
+.sec h2::before { content: ''; flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--punto); }
+.sec h2 .dato { margin-left: auto; font-size: 15px; font-weight: 600; color: var(--punto); font-variant-numeric: tabular-nums; }
+.sec.p-ambar { --punto: #FBBF24; } .sec.p-rosa { --punto: #FB7185; } .sec.p-lila { --punto: #A78BFA; } .sec.p-gris { --punto: #8390A2; }
+/* Lo que espera una decisión tuya va arriba y con fondo propio (el único bloque con fondo). */
+.sec.revisar { background: rgba(251, 191, 36, 0.10); border-radius: 18px; padding: 16px 14px 6px; margin-left: -8px; margin-right: -8px; }
+.sec.revisar [data-a="confirmar"] { background: #FBBF24; color: #030712; border-radius: 999px; padding: 6px 14px; margin-right: 8px; font-weight: 600; }
+.sec.p-rosa .barras i { background: #FB7185; } .sec.p-lila .medidor:not(.alta) i:not(.exceso) { background: #A78BFA; }
 .sec h3 { font-size: 14px; font-weight: 500; color: var(--fg-3); margin: 16px 0 0; }
 .sec.aviso p { color: var(--fg-2); }
 .filas, .prioridades, .grupos { list-style: none; margin: 0; padding: 0; }

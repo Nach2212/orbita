@@ -44,6 +44,8 @@ class PintarWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     override suspend fun doWork(): Result {
         WidgetAtardecer.pintar(applicationContext)
         WidgetMarte.pintar(applicationContext)
+        // Hoy también, para que el punto de la hora avance en su órbita (cada 15 min o cuando Android lo deje)
+        WidgetHoy().pintar(applicationContext)
         return Result.success()
     }
 
@@ -218,11 +220,17 @@ class WidgetMarte : AppWidgetProvider() {
             l.fondo(Tinta.NOCHE_ARRIBA, Tinta.NOCHE_ABAJO)
             val n = semana.count { it in marcados }
             val mt = metas(context)
-            if (w < 200f) return chico(l, w, h, semana, marcados, hoy, n, mt.semana)
+            if (w < 200f) return chico(l, w, h, semana, marcados, hoy, n, mt.semana, mt.carrera)
             // arriba a la izquierda: la cuenta de la semana, "0 de 6" / "entrenos esta semana", y la carrera si hay una
             l.texto("$n de ${mt.semana}", 16f, 34f, 26f, Tinta.BLANCO, peso = Typeface.BOLD)
             l.texto(bajada(n, mt.semana), 16f, 52f, 13f, Tinta.TENUE)
-            if (mt.carrera.isNotEmpty()) l.textoCorto("rumbo a ${mt.carrera}", 16f, 68f, 12f, Tinta.TENUE, w * 0.33f + 10f)
+            if (mt.carrera.isNotEmpty()) {
+                // "rumbo a Ironman sprint" puede no caber al lado de Marte: en ese caso va en dos líneas
+                val tope = w * 0.33f + 10f
+                val frase = "rumbo a ${mt.carrera}"
+                if (l.medir(frase, 12f) <= tope) l.textoCorto(frase, 16f, 68f, 12f, Tinta.TENUE, tope)
+                else { l.texto("rumbo a", 16f, 68f, 12f, Tinta.TENUE); l.textoCorto(mt.carrera, 16f, 83f, 12f, Tinta.TENUE, tope) }
+            }
             // Marte con siete lunas en órbita, una por día
             val fila = 48f
             val zona = h - fila
@@ -240,7 +248,7 @@ class WidgetMarte : AppWidgetProvider() {
                 l.c.drawCircle(x, y, rr, l.relleno(if (ok) Color.parseColor("#FFF1E6") else if (esHoy) Color.parseColor("#FFC9A8") else Color.parseColor("#46506B")))
             }
             dibujarLunas(false)
-            l.planeta(cx, cy, r, Color.parseColor("#FFB48A"), Color.parseColor("#DE6233"), Color.parseColor("#5E1F0C"))
+            marteLleno(l, cx, cy, r, n, mt.semana)
             l.orbita(cx, cy, rx, ry, inc, Color.parseColor("#5F6B87"), atras = false)
             dibujarLunas(true)
             // abajo: los siete días, tocables
@@ -259,15 +267,25 @@ class WidgetMarte : AppWidgetProvider() {
             return l.imagen
         }
 
+        /** Parte de Marte iluminada: un tramo por entreno hasta la meta. */
+        fun parteLlena(n: Int, meta: Int): Float = if (meta <= 0) 0f else (n.toFloat() / meta).coerceIn(0f, 1f)
+
+        /** Marte se ilumina de abajo hacia arriba con cada entreno de la semana y brilla con la meta cumplida. */
+        private fun marteLleno(l: Lienzo, cx: Float, cy: Float, r: Float, n: Int, meta: Int) =
+            l.planetaLleno(cx, cy, r, Color.parseColor("#FFB48A"), Color.parseColor("#DE6233"), Color.parseColor("#5E1F0C"),
+                parteLlena(n, meta), meta, Color.argb(0x66, 0xFF, 0x8A, 0x4C))
+
         /** Marte en 2 × 2 (diseño mosaico): título, planeta al centro, la cuenta y los siete días abajo (los mismos lugares tocables). */
-        private fun chico(l: Lienzo, w: Float, h: Float, semana: List<Long>, marcados: Set<Long>, hoy: Long, n: Int, meta: Int): android.graphics.Bitmap {
+        private fun chico(l: Lienzo, w: Float, h: Float, semana: List<Long>, marcados: Set<Long>, hoy: Long, n: Int, meta: Int, carrera: String): android.graphics.Bitmap {
             val k = (h / 189f).coerceIn(0.6f, 1.3f)
-            l.texto("Entreno", 16f, 28f * min(1f, k), 12f, Tinta.TENUE)
+            // título: la carrera si hay ("Rumbo a Ironman sprint"; si no cabe, solo el nombre) o "Entreno"
+            val titulo = when { carrera.isEmpty() -> "Entreno"; l.medir("Rumbo a $carrera", 12f) <= w - 32f -> "Rumbo a $carrera"; else -> carrera }
+            l.textoCorto(titulo, 16f, 28f * min(1f, k), 12f, Tinta.TENUE, w - 32f)
             val r = 24f * min(1f, k)
             val cx = w / 2f; val cy = 64f * k
             val rx = r * 1.85f; val ry = r * 0.5f; val inc = -14f
             l.orbita(cx, cy, rx, ry, inc, Color.parseColor("#5F6B87"), atras = true)
-            l.planeta(cx, cy, r, Color.parseColor("#FFB48A"), Color.parseColor("#DE6233"), Color.parseColor("#5E1F0C"))
+            marteLleno(l, cx, cy, r, n, meta)
             l.orbita(cx, cy, rx, ry, inc, Color.parseColor("#5F6B87"), atras = false)
             l.textoCorto("$n de $meta", cx, cy + r + 30f * k, 20f, Tinta.BLANCO, w - 24f, Paint.Align.CENTER, Typeface.BOLD)
             l.textoCorto(bajada(n, meta), cx, cy + r + 47f * k, 11f, Tinta.TENUE, w - 24f, Paint.Align.CENTER)

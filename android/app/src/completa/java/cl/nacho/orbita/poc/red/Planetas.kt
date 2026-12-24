@@ -86,6 +86,36 @@ class Lienzo(val ancho: Float, val alto: Float, densidad: Float) {
         })
     }
 
+    /**
+     * Un planeta que se llena de abajo hacia arriba: [parte] de 0 a 1. Lo que falta queda apagado y unas rayas finas
+     * marcan cada paso ([pasos]). Lleno, brilla con [halo].
+     */
+    fun planetaLleno(cx: Float, cy: Float, r: Float, luz: Int, base: Int, sombra: Int, parte: Float, pasos: Int, halo: Int) {
+        val gris = Color.parseColor("#2A344D")
+        planeta(cx, cy, r, Tinta.mezclar(luz, gris, 0.75f), Tinta.mezclar(base, gris, 0.75f), Tinta.mezclar(sombra, gris, 0.6f))
+        val k = parte.coerceIn(0f, 1f)
+        if (k > 0f) {
+            c.save(); c.clipRect(0f, cy + r - 2f * r * k, ancho, alto)
+            planeta(cx, cy, r, luz, base, sombra, halo = if (k >= 1f) halo else null)
+            c.restore()
+        }
+        if (pasos in 2..14) for (i in 1 until pasos) {
+            val y = cy + r - 2f * r * i / pasos
+            val m = kotlin.math.sqrt(max(0f, r * r - (y - cy) * (y - cy)))
+            c.drawLine(cx - m, y, cx + m, y, trazo(Color.argb(0x30, 255, 255, 255), 0.8f))
+        }
+    }
+
+    fun punto(x: Float, y: Float, r: Float, color: Int) { c.drawCircle(x, y, r, relleno(color)) }
+
+    /** Anillo alrededor de un círculo: fondo tenue completo y, encima, la [parte] de 0 a 1 desde arriba, en el sentido del reloj. */
+    fun anillo(cx: Float, cy: Float, r: Float, parte: Float, color: Int, grosor: Float = 3f) {
+        val caja = RectF(cx - r, cy - r, cx + r, cy + r)
+        c.drawArc(caja, 0f, 360f, false, trazo(Color.argb(0x30, 255, 255, 255), grosor))
+        val k = parte.coerceIn(0f, 1f)
+        if (k > 0f) c.drawArc(caja, -90f, 360f * k, false, trazo(color, grosor))
+    }
+
     /** Mitad de una órbita inclinada: atras = la parte que queda detrás del planeta. */
     fun orbita(cx: Float, cy: Float, rx: Float, ry: Float, inclinacion: Float, color: Int, atras: Boolean) {
         c.save(); c.rotate(inclinacion, cx, cy)
