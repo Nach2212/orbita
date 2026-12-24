@@ -142,7 +142,26 @@ class WidgetMarte : AppWidgetProvider() {
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, opciones: Bundle) = pintar(context)
 
     companion object {
-        const val META = 6
+        /** Si el cerebro todavía no manda la meta (Z_Metas.gs sin publicar o sin red la primera vez). */
+        const val META_POR_DEFECTO = 6
+
+        /**
+         * Meta semanal y carrera, desde las planillas: el cerebro las saca de la pestaña Rutina (filas activas) o de Reglas
+         * (deporte · entrenos_semana, deporte · carrera) y las manda en deporte.metas. Se usa el último resumen guardado,
+         * así sirve sin red. Sin dato: 6 entrenos y sin carrera.
+         */
+        data class Metas(val semana: Int, val carrera: String)
+
+        fun metas(resumen: String): Metas {
+            val m = runCatching { JSONObject(resumen).optJSONObject("deporte")?.optJSONObject("metas") }.getOrNull()
+            val n = m?.optInt("entrenos_semana", 0) ?: 0
+            return Metas(if (n in 1..14) n else META_POR_DEFECTO, m?.optString("carrera").orEmpty().trim())
+        }
+
+        fun metas(context: Context) = metas(Conexion(context).resumen)
+
+        /** "entrenos esta semana", o "semana completa" si ya llegaste a la meta. */
+        fun bajada(n: Int, meta: Int) = if (n >= meta) "semana completa" else "entrenos esta semana"
         private const val PREFS = "widget_marte"
         private val LETRAS = listOf("L", "M", "M", "J", "V", "S", "D")
         private val CELDAS = listOf(R.id.dia0, R.id.dia1, R.id.dia2, R.id.dia3, R.id.dia4, R.id.dia5, R.id.dia6)
@@ -181,7 +200,7 @@ class WidgetMarte : AppWidgetProvider() {
                 val v = RemoteViews(context.packageName, R.layout.widget_marte)
                 v.setImageViewBitmap(R.id.lienzo, dibujar(context, w, h, semana, marcados, hoy))
                 val n = semana.count { it in marcados }
-                v.setContentDescription(R.id.lienzo, "$n de $META entrenos esta semana")
+                v.setContentDescription(R.id.lienzo, "$n de ${metas(context).semana} entrenos esta semana")
                 semana.forEachIndexed { i, dia ->
                     val celda = CELDAS[i]
                     val pi = PendingIntent.getBroadcast(context, 200 + i, Intent(context, ToqueWidget::class.java).setAction("orbita.marte.$dia").putExtra("dia", dia),
@@ -198,12 +217,12 @@ class WidgetMarte : AppWidgetProvider() {
             val l = lienzo(context, w, h)
             l.fondo(Tinta.NOCHE_ARRIBA, Tinta.NOCHE_ABAJO)
             val n = semana.count { it in marcados }
-            if (w < 200f) return chico(l, w, h, semana, marcados, hoy, n)
-            // arriba a la izquierda: la cuenta de la semana
-            l.texto(if (n > 0) "$n de $META" else "$META", 16f, 34f, 26f, Tinta.BLANCO, peso = Typeface.BOLD)
-            val falta = META - n
-            l.texto(if (n >= META) "semana completa" else if (n == 0) "entrenos por hacer" else if (falta == 1) "falta 1 entreno" else "faltan $falta entrenos", 16f, 52f, 13f, Tinta.TENUE)
-            l.texto("rumbo a Viña 42K", 16f, 68f, 12f, Tinta.TENUE)
+            val mt = metas(context)
+            if (w < 200f) return chico(l, w, h, semana, marcados, hoy, n, mt.semana)
+            // arriba a la izquierda: la cuenta de la semana, "0 de 6" / "entrenos esta semana", y la carrera si hay una
+            l.texto("$n de ${mt.semana}", 16f, 34f, 26f, Tinta.BLANCO, peso = Typeface.BOLD)
+            l.texto(bajada(n, mt.semana), 16f, 52f, 13f, Tinta.TENUE)
+            if (mt.carrera.isNotEmpty()) l.textoCorto("rumbo a ${mt.carrera}", 16f, 68f, 12f, Tinta.TENUE, w * 0.33f + 10f)
             // Marte con siete lunas en órbita, una por día
             val fila = 48f
             val zona = h - fila
@@ -241,7 +260,7 @@ class WidgetMarte : AppWidgetProvider() {
         }
 
         /** Marte en 2 × 2 (diseño mosaico): título, planeta al centro, la cuenta y los siete días abajo (los mismos lugares tocables). */
-        private fun chico(l: Lienzo, w: Float, h: Float, semana: List<Long>, marcados: Set<Long>, hoy: Long, n: Int): android.graphics.Bitmap {
+        private fun chico(l: Lienzo, w: Float, h: Float, semana: List<Long>, marcados: Set<Long>, hoy: Long, n: Int, meta: Int): android.graphics.Bitmap {
             val k = (h / 189f).coerceIn(0.6f, 1.3f)
             l.texto("Entreno", 16f, 28f * min(1f, k), 12f, Tinta.TENUE)
             val r = 24f * min(1f, k)
@@ -250,9 +269,8 @@ class WidgetMarte : AppWidgetProvider() {
             l.orbita(cx, cy, rx, ry, inc, Color.parseColor("#5F6B87"), atras = true)
             l.planeta(cx, cy, r, Color.parseColor("#FFB48A"), Color.parseColor("#DE6233"), Color.parseColor("#5E1F0C"))
             l.orbita(cx, cy, rx, ry, inc, Color.parseColor("#5F6B87"), atras = false)
-            val cuenta = if (n >= META) "semana lista" else if (n == 0) "$META por hacer" else "$n de $META"
-            l.textoCorto(cuenta, cx, cy + r + 30f * k, 20f, Tinta.BLANCO, w - 24f, Paint.Align.CENTER, Typeface.BOLD)
-            l.textoCorto("rumbo a Viña 42K", cx, cy + r + 47f * k, 11f, Tinta.TENUE, w - 24f, Paint.Align.CENTER)
+            l.textoCorto("$n de $meta", cx, cy + r + 30f * k, 20f, Tinta.BLANCO, w - 24f, Paint.Align.CENTER, Typeface.BOLD)
+            l.textoCorto(bajada(n, meta), cx, cy + r + 47f * k, 11f, Tinta.TENUE, w - 24f, Paint.Align.CENTER)
             val cw = (w - 24f) / 7f
             val rr = min(8f, cw / 2f - 1.5f)
             semana.forEachIndexed { i, d ->

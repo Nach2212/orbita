@@ -148,6 +148,24 @@ class Pantalla(private val act: AppCompatActivity) {
         return { conBlanco[lista.selectedItemPosition].first.ifBlank { null } }
     }
 
+    /** Barra de 0 a 100. [alSoltar] se llama al levantar el dedo; [alMover] mientras se mueve (para mostrar el número). */
+    fun barra(nombre: String, inicial: Int, alMover: (Int) -> Unit, alSoltar: (Int) -> Unit): android.widget.SeekBar {
+        texto(nombre, 14f, arriba = 16)
+        val b = android.widget.SeekBar(act).apply {
+            max = 100
+            progress = inicial.coerceIn(0, 100)
+            contentDescription = nombre
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(48))
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: android.widget.SeekBar, v: Int, deUsuario: Boolean) = alMover(v)
+                override fun onStartTrackingTouch(s: android.widget.SeekBar) = Unit
+                override fun onStopTrackingTouch(s: android.widget.SeekBar) = alSoltar(s.progress)
+            })
+        }
+        columna.addView(b)
+        return b
+    }
+
     fun campo(pista: String): EditText = EditText(act).apply {
         hint = pista
         textSize = 16f

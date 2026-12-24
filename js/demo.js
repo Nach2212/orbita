@@ -93,7 +93,7 @@
             { texto: 'Enviar anexos del fondo regional', motivo: 'Cierra en 2 días y falta la carta de apoyo.' },
             { texto: 'Trotar 5 km suave', motivo: 'Es el entreno del calendario y no tienes dolor.' },
             { texto: 'Grabar el video demo del Proyecto B', motivo: 'Es su siguiente paso y vence en 6 días.' }] },
-          deporte: { ok: true, meta: 'Maratón de prueba 42K', ultimo: S.entrenos.find((x) => !x.falta), ultimos: S.entrenos, zonas: ['Ninguna', 'Fascitis plantar / Pie', 'Fatiga muscular normal de entreno'], semanas: [6.2, 19.8, 24, 11, 15.5, 9, 18, 12].map((k, i) => ({ desde: lunes - i * 7 * DIA, km: k })) },
+          deporte: { ok: true, meta: 'Carrera de prueba', ultimo: S.entrenos.find((x) => !x.falta), ultimos: S.entrenos, zonas: ['Ninguna', 'Fascitis plantar / Pie', 'Fatiga muscular normal de entreno'], semanas: [6.2, 19.8, 24, 11, 15.5, 9, 18, 12].map((k, i) => ({ desde: lunes - i * 7 * DIA, km: k })) },
           movimientos: { ok: true, total: S.movs.length, debes: S.debes, categorias: ['Comida', 'Supermercado', 'Transporte', 'Ocio', 'Otros'], pendientes: S.movs },
           cobros: { ok: true, usado: true, total: S.cobros.reduce((a, c) => a + c.monto, 0), pendientes: S.cobros },
           salud: [{ fuente: 'calendario', ultima: Date.now() - 9e5, color: 'verde', detalle: '' }, { fuente: 'celular', ultima: Date.now() - 5 * 3600e3, color: 'amarillo', detalle: '' }, { fuente: 'avisos del banco', ultima: null, color: 'rojo', detalle: 'Falta activar "Leer notificaciones" en el celular' }],

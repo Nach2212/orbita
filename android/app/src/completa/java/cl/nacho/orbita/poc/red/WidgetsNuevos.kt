@@ -19,6 +19,7 @@ import org.json.JSONObject
 internal fun lienzo(context: Context, w: Float, h: Float): Lienzo {
     val dm = context.resources.displayMetrics
     Widgets.ajustarTope(dm.widthPixels.toLong() * dm.heightPixels)
+    Lienzo.opacidad = Widgets.opacidad(context) / 100f
     return Lienzo(w, h, dm.density)
 }
 

@@ -7,5 +7,5 @@
     <string name="widget_plazos_descripcion">El plazo más cercano, con una luna que se oscurece mientras se acerca.</string>
     <string name="widget_te_deben_descripcion">Lo que te deben, con Júpiter. Toca para ver tus cobros.</string>
     <string name="widget_atardecer_descripcion">El arco del sol: cuánta luz queda y a qué hora se pone, en Lebu o Concepción.</string>
-    <string name="widget_marte_descripcion">Tu semana de entreno rumbo a Viña 42K: Marte y siete lunas.</string>
+    <string name="widget_marte_descripcion">Tus entrenos de la semana: Marte y un círculo por día.</string>
 </resources>

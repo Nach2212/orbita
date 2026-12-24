@@ -26,6 +26,13 @@ import kotlin.math.tan
  * Se dibujan enteros en una imagen; el tamaño va en dp y se escala a la pantalla.
  */
 class Lienzo(val ancho: Float, val alto: Float, densidad: Float) {
+    companion object {
+        /** Opacidad del fondo de los widgets (Ajustes), de 0 a 1. El planeta y el texto no cambian. */
+        var opacidad = 1f
+    }
+    /** Con poco fondo, el texto lleva una sombra suave para leerse sobre el fondo de pantalla. */
+    private val sombra get() = opacidad < 0.55f
+
     private val escala = Widgets.escalaSegura(ancho, alto, densidad)
     val imagen: Bitmap = Bitmap.createBitmap((ancho * escala).toInt().coerceIn(1, 1400), (alto * escala).toInt().coerceIn(1, 1400), Bitmap.Config.ARGB_8888)
     val c = Canvas(imagen).apply { scale(imagen.width / ancho, imagen.height / alto) }
@@ -35,7 +42,8 @@ class Lienzo(val ancho: Float, val alto: Float, densidad: Float) {
     fun trazo(color: Int, grosor: Float) = p.apply { reset(); isAntiAlias = true; style = Paint.Style.STROKE; this.color = color; strokeWidth = grosor; strokeCap = Paint.Cap.ROUND }
 
     fun fondo(arriba: Int, abajo: Int, radio: Float = 22f) {
-        val pa = relleno(Color.BLACK).apply { shader = LinearGradient(0f, 0f, 0f, alto, arriba, abajo, Shader.TileMode.CLAMP) }
+        if (opacidad <= 0.01f) return
+        val pa = relleno(Color.BLACK).apply { shader = LinearGradient(0f, 0f, 0f, alto, arriba, abajo, Shader.TileMode.CLAMP); alpha = (opacidad * 255).toInt().coerceIn(0, 255) }
         c.drawRoundRect(RectF(0f, 0f, ancho, alto), radio, radio, pa)
     }
 
@@ -44,6 +52,7 @@ class Lienzo(val ancho: Float, val alto: Float, densidad: Float) {
         val pa = android.text.TextPaint(relleno(color)).apply {
             textSize = tam; textAlign = alinear
             typeface = if (medio) Typeface.create("sans-serif-medium", Typeface.NORMAL) else Typeface.create(Typeface.DEFAULT, peso)
+            if (sombra) setShadowLayer(3f, 0f, 1f, Color.argb(0xB0, 0, 0, 0))
         }
         val corto = android.text.TextUtils.ellipsize(t, pa, max(1f, maxAncho), android.text.TextUtils.TruncateAt.END).toString()
         c.drawText(corto, x, y, pa)
@@ -56,7 +65,10 @@ class Lienzo(val ancho: Float, val alto: Float, densidad: Float) {
     }.measureText(t)
 
     fun texto(t: String, x: Float, y: Float, tam: Float, color: Int, alinear: Paint.Align = Paint.Align.LEFT, peso: Int = Typeface.NORMAL) {
-        val pa = relleno(color).apply { textSize = tam; textAlign = alinear; typeface = Typeface.create(Typeface.DEFAULT, peso); isFakeBoldText = false }
+        val pa = relleno(color).apply {
+            textSize = tam; textAlign = alinear; typeface = Typeface.create(Typeface.DEFAULT, peso); isFakeBoldText = false
+            if (sombra) setShadowLayer(3f, 0f, 1f, Color.argb(0xB0, 0, 0, 0))
+        }
         c.drawText(t, x, y, pa)
     }
 

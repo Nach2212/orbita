@@ -87,6 +87,10 @@ object Widgets {
         return minOf(densidad, tope).coerceAtLeast(0.5f)
     }
 
+    /** Opacidad del fondo de todos los widgets, 0 (transparente) a 100 (sólido). Se guarda en el teléfono y sobrevive a las actualizaciones. */
+    fun opacidad(context: Context): Int = context.getSharedPreferences("widgets", Context.MODE_PRIVATE).getInt("opacidad", 100)
+    fun ponerOpacidad(context: Context, v: Int) = context.getSharedPreferences("widgets", Context.MODE_PRIVATE).edit().putInt("opacidad", v.coerceIn(0, 100)).apply()
+
     const val SIN_CONECTAR = "Abre la app para conectar con Órbita."
     private val HORA = DateTimeFormatter.ofPattern("HH:mm").withZone(TiempoChile.ZONA_CHILE)
 

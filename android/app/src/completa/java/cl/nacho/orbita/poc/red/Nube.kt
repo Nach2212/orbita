@@ -102,6 +102,11 @@ object Nube {
         error = p.texto(color = Colores.aviso)
         probar = p.accion(PROBAR) { enviarAhora() }
         abrir = p.accion("Abrir Órbita") { act.startActivity(OrbitaActivity.abrir(act, "hoy")); act.finish() }
+        p.seccion("Widgets")
+        val pct = p.texto("Fondo: ${Widgets.opacidad(act)} %")
+        p.barra("Opacidad del fondo (el planeta y el texto no cambian)", Widgets.opacidad(act),
+            alMover = { pct.text = if (it >= 100) "Fondo: sólido" else if (it == 0) "Fondo: transparente" else "Fondo: $it %" },
+            alSoltar = { Widgets.ponerOpacidad(act, it); Widgets.pintar(act) })
         p.seccion("Sueño del reloj")
         sueno = p.fila("Última noche")
         suenoNota = p.texto()
