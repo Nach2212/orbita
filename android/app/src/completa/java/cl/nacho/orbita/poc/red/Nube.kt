@@ -112,11 +112,14 @@ object Nube {
     }
 
     private fun conectar(act: AppCompatActivity, con: Conexion, listo: () -> Unit) {
-        val url = EditText(act).apply { hint = "Dirección del cerebro (/exec)"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI }
+        // la dirección ya viene en el APK (js/config.js, la misma de la web): solo falta pegar la llave
+        val sugerida = runCatching { act.assets.open("orbita/js/config.js").bufferedReader().use { urlDeConfig(it.readText()) } }.getOrDefault("")
+        val url = EditText(act).apply { hint = "Dirección del cerebro (/exec)"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI; setText(sugerida) }
         val llave = EditText(act).apply { hint = "Llave del celular"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
         val margen = (20 * act.resources.displayMetrics.density).toInt()
         val caja = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; setPadding(margen, 0, margen, 0); addView(url); addView(llave) }
         val d = AlertDialog.Builder(act).setTitle("Conectar con Órbita").setView(caja).setPositiveButton("Conectar", null).setNegativeButton("Cancelar", null).show()
+        if (sugerida.isNotEmpty()) llave.requestFocus()
         val boton = d.getButton(AlertDialog.BUTTON_POSITIVE)
         boton.setOnClickListener {
             val u = url.text.toString().trim()
@@ -143,6 +146,10 @@ object Nube {
             .setNegativeButton("Cancelar", null)
             .show()
     }
+
+    /** CEREBRO_URL de js/config.js, si es una dirección válida del cerebro; si no, vacío. */
+    fun urlDeConfig(js: String): String =
+        Regex("""CEREBRO_URL:\s*'([^']+)'""").find(js)?.groupValues?.get(1)?.takeIf { Cliente.urlValida(it) }.orEmpty()
 
     private const val PROBAR = "Enviar ahora"
 }
