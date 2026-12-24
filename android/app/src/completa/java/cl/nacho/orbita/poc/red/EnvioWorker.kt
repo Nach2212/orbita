@@ -5,6 +5,7 @@ import android.provider.Settings
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import cl.nacho.orbita.poc.storage.ArchivoLocalStore
+import cl.nacho.orbita.poc.util.EstadoSalud
 import cl.nacho.orbita.poc.util.JsonUtil
 import cl.nacho.orbita.poc.util.TiempoChile
 import java.time.Duration
@@ -29,7 +30,12 @@ class EnvioWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                 val con = Conexion(context)
                 val cliente = con.cliente() ?: return@withContext true
                 val falla = enviarTodo(context, con, cliente)
-                if (falla == null) runCatching { Sueno.enviar(context, con, cliente) }   // sin permiso de sueño, simplemente no manda nada
+                // el sueño no frena lo demás, pero si falla queda escrito por qué (Ajustes y la vista Ejercicio lo muestran)
+                if (falla == null) try { Sueno.enviar(context, con, cliente) } catch (e: SecurityException) {
+                    EstadoSalud.suenoMal(context, "Health Connect no dejó leer el sueño en segundo plano. En Health Connect, Permisos de apps, esta app: activa Leer datos en segundo plano.")
+                } catch (e: Exception) {
+                    EstadoSalud.suenoMal(context, "No pude leer el sueño: ${e.javaClass.simpleName}: ${e.message}")
+                }
                 con.error = falla?.mensaje ?: ""
                 if (falla == null) con.ultimoEnvio = System.currentTimeMillis()
                 falla == null || !falla.seguir || falla.codigo == "sin_acceso"

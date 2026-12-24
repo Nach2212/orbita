@@ -19,6 +19,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import cl.nacho.orbita.poc.MainActivity
 import cl.nacho.orbita.poc.health.HealthSyncScheduler
+import cl.nacho.orbita.poc.util.EstadoSalud
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -95,6 +96,10 @@ class OrbitaActivity : AppCompatActivity() {
                 web.evaluateJavascript("__orbitaRespuesta($id, ${JSONObject.quote(r)})", null)
             }
         }
+
+        /** Cómo van los entrenos y el sueño en este celular, para la vista Ejercicio. */
+        @JavascriptInterface
+        fun salud(): String = EstadoSalud.json(applicationContext)
 
         @JavascriptInterface
         fun ajustes() = runOnUiThread { startActivity(Intent(this@OrbitaActivity, MainActivity::class.java)) }

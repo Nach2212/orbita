@@ -13,6 +13,7 @@ import androidx.health.connect.client.time.TimeRangeFilter
 import cl.nacho.orbita.poc.red.Nube
 import cl.nacho.orbita.poc.storage.ArchivoLocalStore
 import cl.nacho.orbita.poc.storage.EntrenosEnDrive
+import cl.nacho.orbita.poc.util.EstadoSalud
 import cl.nacho.orbita.poc.util.JsonUtil
 import cl.nacho.orbita.poc.util.TiempoChile
 import java.time.Duration
@@ -79,34 +80,49 @@ object HealthSyncManager {
         val requeridos = permisosARequerir(client)
         val otorgados = client.permissionController.getGrantedPermissions()
         val faltantes = requeridos - otorgados
-        val msg = if (faltantes.isEmpty()) "Todos los permisos otorgados" else "Faltan ${faltantes.size} permiso(s)"
+        val msg = if (faltantes.isEmpty()) "Todos los permisos otorgados" else "Falta: " + faltantes.map { nombrePermiso(it) }.sorted().joinToString(", ")
         return EstadoHealthConnect(true, msg, otorgados, requeridos, faltantes)
+    }
+
+    fun nombrePermiso(p: String): String = when (p) {
+        HealthPermission.getReadPermission(ExerciseSessionRecord::class) -> "Ejercicio"
+        HealthPermission.getReadPermission(DistanceRecord::class) -> "Distancia"
+        PERMISO_SUENO -> "Sueño"
+        HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND -> "segundo plano"
+        HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY -> "historial"
+        else -> p.substringAfterLast('.')
     }
 
     suspend fun sincronizar(
         context: Context,
         disparador: String,
-        horasAtras: Long = 48L
+        horasAtras: Long? = null
     ): ResultadoSync {
         val store = ArchivoLocalStore(context)
         val ahora = Instant.now()
-        val inicio = ahora.minus(horasAtras, ChronoUnit.HOURS)
+        // se pone al día desde la última lectura buena: si el celular durmió la app tres días, lee esos tres días
+        val ventana = EstadoSalud.ventanaHoras(EstadoSalud.ejercicioUltimaOk(context), ahora.toEpochMilli(), minHoras = 48L)
+        val inicio = ahora.minus(maxOf(horasAtras ?: 0L, ventana), ChronoUnit.HOURS)
 
         return try {
             val sdkStatus = HealthConnectClient.getSdkStatus(context)
             if (sdkStatus != HealthConnectClient.SDK_AVAILABLE) {
-                val msg = "Health Connect no disponible ($sdkStatus)"
+                val msg = if (sdkStatus == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED)
+                    "Health Connect pide actualizarse. Ábrelo desde Play Store y actualízalo."
+                else "Health Connect no está disponible en este celular ($sdkStatus)."
                 registrarLog(store, disparador, 0, 0, false, msg)
                 store.registrarSyncHc(false, msg)
+                EstadoSalud.ejercicioMal(context, msg)
                 return ResultadoSync(false, 0, 0, msg)
             }
 
             val client = HealthConnectClient.getOrCreate(context)
             val otorgados = client.permissionController.getGrantedPermissions()
             if (!otorgados.containsAll(PERMISOS_BASE)) {
-                val msg = "Faltan permisos base de Health Connect (ejercicio/distancia)"
+                val msg = "Falta el permiso de Ejercicio o Distancia en Health Connect. Ajustes de Órbita, toca Health Connect y actívalos."
                 registrarLog(store, disparador, 0, 0, false, msg)
                 store.registrarSyncHc(false, msg)
+                EstadoSalud.ejercicioMal(context, msg)
                 return ResultadoSync(false, 0, 0, msg)
             }
 
@@ -172,18 +188,21 @@ object HealthSyncManager {
             val msg = "OK: +$samsungNuevos Samsung Health, +$descartadosNuevos descartados (de ${response.records.size} leídos)"
             registrarLog(store, disparador, samsungNuevos, descartadosNuevos, true, "")
             store.registrarSyncHc(true, msg)
+            EstadoSalud.ejercicioOk(context, ahora)
             EntrenosEnDrive(context).copiar(store)
             Nube.enviarPendientes(context)
             ResultadoSync(true, samsungNuevos, descartadosNuevos, msg)
         } catch (se: SecurityException) {
-            val msg = "Permiso denegado en segundo plano: ${se.message}"
-            registrarLog(store, disparador, 0, 0, false, msg)
+            val msg = "Health Connect no dejó leer en segundo plano. En Health Connect, Permisos de apps, esta app: activa Leer datos en segundo plano."
+            registrarLog(store, disparador, 0, 0, false, msg + " (${se.message})")
             store.registrarSyncHc(false, msg)
+            EstadoSalud.ejercicioMal(context, msg)
             ResultadoSync(false, 0, 0, msg)
         } catch (e: Exception) {
             val msg = "Error sync HC: ${e.javaClass.simpleName}: ${e.message}"
             registrarLog(store, disparador, 0, 0, false, msg)
             store.registrarSyncHc(false, msg)
+            EstadoSalud.ejercicioMal(context, msg)
             ResultadoSync(false, 0, 0, msg)
         }
     }

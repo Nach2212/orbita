@@ -96,7 +96,7 @@
   }
 
   // ---------- entrenos ----------
-  const NOMBRES = { trote: 'Trote', cerro: 'Cerro', fuerza: 'Fuerza', movilidad: 'Movilidad', cardio: 'Cardio' };
+  const NOMBRES = { trote: 'Trote', cerro: 'Cerro', fuerza: 'Calistenia o fuerza', movilidad: 'Movilidad', cardio: 'Cardio' };
   const nombreEntreno = (x) => (x.grupo === 'trote' ? 'Trote' : /^otro/i.test(x.tipo || '') || !x.tipo ? NOMBRES[x.grupo] || 'Ejercicio' : x.tipo);
   function ritmo(x) {
     if (x.grupo !== 'trote' || !(x.km > 0.5) || !x.min) return '';

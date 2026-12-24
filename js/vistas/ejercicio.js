@@ -14,6 +14,30 @@
     return `<li><span class="cuando">${cuando(x.fecha, ahora)}</span><span class="que">${U.esc(D.nombreEntreno(x))}${datos ? `<small>${datos}</small>` : ''}${sentido ? `<small class="${x.dolor >= 6 ? 'lv-crit' : ''}">${sentido}</small>` : ''}</span></li>`;
   }
 
+  const horas = (n) => String(Math.round(n * 10) / 10).replace('.', ',') + ' h';
+  const diaMes = (f) => Number(f.slice(8, 10)) + '/' + Number(f.slice(5, 7));
+
+  // Sueño del reloj: lo manda la app del celular y lo guarda el cerebro (Z_Plan + Z_Sueno). Sin datos, dice por qué.
+  function sueno(s) {
+    if (!s || !s.ok) return '';
+    const a = s.anoche, poco = a && s.minimo && a.horas < s.minimo;
+    const arriba = a ? `<p class="destacado ${poco ? 'lv-warn' : ''}">${horas(a.horas)} anoche</p>${poco ? `<p class="sub">Bajo tu mínimo de ${horas(s.minimo)}. Si hoy tienes un entreno fuerte, el plan te puede proponer moverlo.</p>` : ''}`
+      : s.ultimo ? `<p class="vacio">Anoche todavía no llega. La última fue de ${horas(s.ultimo.horas)}, el ${diaMes(s.ultimo.fecha)}.</p>` : '<p class="vacio">Todavía no llega ninguna noche del reloj.</p>';
+    const hay = (s.dias || []).some((x) => x.horas > 0);
+    return `<section class="sec"><h2>Sueño</h2>${arriba}${hay ? G.sueno(s.dias, s.minimo) : ''}${s.promedio ? `<p class="sub">Promedio de 7 noches: ${horas(s.promedio)}</p>` : ''}</section>`;
+  }
+
+  // Cómo va este celular (solo dentro de la app): última lectura del reloj y qué falta si algo no llega.
+  function celular() {
+    const N = window.OrbitaNativo;
+    if (!N || typeof N.salud !== 'function') return '';
+    let e; try { e = JSON.parse(N.salud()); } catch (x) { return ''; }
+    const hora = (iso) => (iso ? iso.slice(8, 10) + '/' + Number(iso.slice(5, 7)) + ' ' + iso.slice(11, 16) : '');
+    const linea = (que, ok, error, nunca) => `<li><span class="que">${que}<small class="${error ? 'lv-warn' : ''}">${U.esc(error || (ok ? 'Leído del reloj: ' + hora(ok) : nunca))}</small></span></li>`;
+    return `<section class="sec"><h2>Este celular</h2><ul class="filas cortas">${linea('Entrenos', e.ejercicio_ok, e.ejercicio_error, 'Todavía no se lee. Revisa los permisos en Ajustes.')}${linea('Sueño', e.sueno_ok, e.sueno_error, 'Se lee la próxima vez que el celular mande a Órbita.')}</ul>
+      ${e.ejercicio_error || e.sueno_error ? '<button class="enlace" data-ajustes>Abrir ajustes</button>' : ''}</section>`;
+  }
+
   window.OrbitaVistas.ejercicio = function (v, d) {
     const p = d.deporte, ahora = Date.now();
     if (!p || !p.ok) { v.innerHTML = `<header class="titulo"><h1>Ejercicio</h1></header>${U.falta('Tus entrenos necesitan algo', p && p.falta)}`; return; }
@@ -27,7 +51,9 @@
         <section class="sec"><h2>Kilómetros por semana</h2>${G.semanas(semanas)}</section>
       </div>
       <section class="sec"><h2>Tus últimas 4 semanas</h2>${G.mes(dias, ahora)}</section></div>
-      <section class="sec"><h2>Últimos entrenos</h2>${(p.ultimos || []).length ? `<ul class="filas cortas">${p.ultimos.slice(0, 8).map((x) => fila(x, ahora)).join('')}</ul>` : '<p class="vacio">Todavía no hay entrenos.</p>'}</section>`;
-    v.onclick = (e) => { const b = e.target.closest('[data-completar]'); if (b) A.completarEntreno(p.ultimos.find((x) => x.huella === b.dataset.completar), p.zonas); };
+      ${sueno(p.sueno)}
+      <section class="sec"><h2>Últimos entrenos</h2>${(p.ultimos || []).length ? `<ul class="filas cortas">${p.ultimos.slice(0, 8).map((x) => fila(x, ahora)).join('')}</ul>` : '<p class="vacio">Todavía no hay entrenos.</p>'}</section>
+      ${celular()}`;
+    v.onclick = (e) => { if (e.target.closest('[data-ajustes]') && window.OrbitaNativo) { window.OrbitaNativo.ajustes(); return; } const b = e.target.closest('[data-completar]'); if (b) A.completarEntreno(p.ultimos.find((x) => x.huella === b.dataset.completar), p.zonas); };
   };
 })();

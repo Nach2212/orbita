@@ -21,6 +21,7 @@ import androidx.work.WorkManager
 import cl.nacho.orbita.poc.ui.Colores
 import cl.nacho.orbita.poc.ui.Fila
 import cl.nacho.orbita.poc.ui.Pantalla
+import cl.nacho.orbita.poc.util.EstadoSalud
 import cl.nacho.orbita.poc.util.TiempoChile
 import java.time.Instant
 import java.util.concurrent.TimeUnit
@@ -49,6 +50,8 @@ object Nube {
         lateinit var error: TextView
         lateinit var probar: TextView
         lateinit var abrir: TextView
+        lateinit var sueno: Fila
+        lateinit var suenoNota: TextView
 
         fun pintar() {
             val conectado = con.cliente() != null
@@ -58,6 +61,10 @@ object Nube {
             error.visibility = if (con.error.isBlank()) View.GONE else View.VISIBLE
             probar.visibility = if (conectado) View.VISIBLE else View.GONE
             abrir.visibility = probar.visibility
+            val (texto, aviso, nota) = estadoSueno(act)
+            sueno.poner(texto, aviso)
+            suenoNota.text = nota
+            suenoNota.visibility = if (nota.isBlank()) View.GONE else View.VISIBLE
         }
         fun enviarAhora() {
             probar.isEnabled = false
@@ -82,7 +89,26 @@ object Nube {
         error = p.texto(color = Colores.aviso)
         probar = p.accion(PROBAR) { enviarAhora() }
         abrir = p.accion("Abrir Órbita") { act.startActivity(OrbitaActivity.abrir(act, "hoy")); act.finish() }
+        p.seccion("Sueño del reloj")
+        sueno = p.fila("Última noche")
+        suenoNota = p.texto()
         return { pintar() }
+    }
+
+    /** "6,4 h (24-12)", si hay aviso, y qué hacer. */
+    private fun estadoSueno(c: Context): Triple<String, Boolean, String> {
+        val error = EstadoSalud.suenoError(c)
+        val noche = EstadoSalud.suenoNoche(c)
+        val texto = if (noche.isBlank()) "Sin datos" else String.format("%.1f h", EstadoSalud.suenoHoras(c)).replace('.', ',') + " (" + noche.substring(8, 10) + "-" + noche.substring(5, 7) + ")"
+        val leido = EstadoSalud.suenoUltimaOk(c).takeIf { it > 0 }?.let { "Leído del reloj: " + TiempoChile.corto(Instant.ofEpochMilli(it)) + "." } ?: ""
+        val enviado = EstadoSalud.suenoUltimoEnvio(c).takeIf { it > 0 }?.let { " Enviado a Órbita: " + TiempoChile.corto(Instant.ofEpochMilli(it)) + "." } ?: ""
+        val nota = when {
+            error.isNotBlank() -> error
+            noche.isBlank() && leido.isNotBlank() -> "$leido Samsung Health no ha pasado ninguna noche. En Samsung Health, Ajustes, Health Connect: deja Sueño activado."
+            noche.isBlank() -> "Se lee cuando el celular manda a Órbita (cada 15 minutos o con Enviar ahora)."
+            else -> leido + enviado
+        }
+        return Triple(texto, error.isNotBlank(), nota)
     }
 
     private fun conectar(act: AppCompatActivity, con: Conexion, listo: () -> Unit) {

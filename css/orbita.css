@@ -152,7 +152,7 @@ small { display: block; font-size: 14px; color: var(--fg-2); }
 .filas .evento { position: relative; padding-left: 18px; } .evento::before { content: ''; position: absolute; left: 0; top: 0.42em; width: 10px; height: 10px; border-radius: 3px; background: #64748B; } .evento.entreno::before { background: var(--cian); }
 .cab-paso { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .plazo { fill: var(--cian); stroke: var(--bg); stroke-width: 2; } .plazo.lv-warn { fill: var(--warn); } .plazo.lv-crit { fill: var(--crit); }
-.col { fill: #0E5A6E; }
+.col { fill: #0E5A6E; } .col.poco { fill: var(--warn); }
 .entra-plata { fill: #0891B2; background: #0891B2; } .sale-plata { fill: #EA580C; background: #EA580C; }
 .area-plata { fill: var(--cian); opacity: 0.1; } .linea-plata { fill: none; stroke: var(--cian); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .fin-plata { fill: var(--cian); stroke: var(--bg); stroke-width: 2; }

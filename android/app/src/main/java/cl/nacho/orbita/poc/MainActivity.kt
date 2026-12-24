@@ -65,6 +65,7 @@ class MainActivity : AppCompatActivity() {
         registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { otorgados ->
             // con los permisos recién dados se revisa al tiro: así no queda en pantalla el error de la revisión anterior
             if (otorgados.containsAll(HealthSyncManager.PERMISOS_BASE)) sincronizar() else actualizar()
+            Nube.enviarPendientes(applicationContext)   // el sueño se lee al mandar a Órbita: así el aviso de permiso se borra al tiro
         }
 
     private val elegirArchivo = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->

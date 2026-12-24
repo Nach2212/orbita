@@ -60,6 +60,19 @@
     }).join(''));
   }
 
+  // ---------- horas de sueño, una columna por noche (la de hoy es la de anoche) ----------
+  function sueno(dias, minimo) {
+    const H = 90, tope = Math.max(9, minimo || 0, ...dias.map((x) => x.horas || 0)), paso = (W - 8) / dias.length, ancho = Math.min(26, paso - 8), Y = (h) => H + 14 - h / tope * (H - 6);
+    const letra = (f) => 'DLMMJVS'[new Date(f + 'T12:00:00').getDay()];
+    const raya = minimo ? `<line class="referencia" x1="4" x2="${W - 4}" y1="${n1(Y(minimo))}" y2="${n1(Y(minimo))}"/>` : '';
+    return caja(H + 34, 'Horas de sueño por noche', `<line class="eje-linea" x1="4" x2="${W - 4}" y1="${H + 14}" y2="${H + 14}"/>` + raya + dias.map((x, i) => {
+      const c = 4 + paso * (i + 0.5), h = x.horas || 0, y = Y(h), act = i === dias.length - 1, bajo = h > 0 && minimo && h < minimo;
+      const lee = (act ? 'Anoche' : 'Noche al ' + Number(x.fecha.slice(8, 10)) + '/' + Number(x.fecha.slice(5, 7))) + ': ' + (h ? km(h) + ' h' : 'sin dato');
+      return marca(lee, zona(c - paso / 2, paso, H + 30) + (h > 0 ? `<rect class="col crece-y ${act ? 'actual' : ''} ${bajo ? 'poco' : ''}" x="${n1(c - ancho / 2)}" y="${n1(y)}" width="${n1(ancho)}" height="${n1(H + 14 - y)}" rx="4"/>` : '') +
+        (h > 0 && (act || bajo) ? `<text class="eje fuerte" x="${n1(c)}" y="${n1(y - 5)}" text-anchor="middle">${km(h)}</text>` : '') + `<text class="eje" x="${n1(c)}" y="${H + 29}" text-anchor="middle">${act ? 'hoy' : letra(x.fecha)}</text>`);
+    }).join(''), minimo ? 'La raya es tu mínimo: ' + km(minimo) + ' h.' : '');
+  }
+
   function meses(xs) {
     const tope = Math.max(1, ...xs.flatMap((m) => [m.ingresos, m.gastos])), H = 100, paso = (W - 8) / xs.length, a = Math.min(22, paso / 2 - 8);
     const col = (clase, x, v) => { const h = v / tope * H, r = Math.min(4, h); return h > 0 ? `<path class="crece-y ${clase}" d="M${n1(x)} ${H + 6}V${n1(H + 6 - h + r)}q0 -${r} 4 -${r}h${n1(a - 8)}q4 0 4 ${r}V${H + 6}Z"/>` : ''; };
@@ -136,5 +149,5 @@
     return `<svg class="mini-g" viewBox="0 0 100 40" aria-hidden="true">${vals.map((v, i) => `<rect class="col crece-y ${i === vals.length - 1 ? 'actual' : ''}" x="${n1(paso * (i + 0.5) - a / 2)}" y="${n1(39 - Math.max(1.5, v / max * 35))}" width="${n1(a)}" height="${n1(Math.max(1.5, v / max * 35))}" rx="2"/>`).join('')}</svg>`;
   }
 
-  window.OrbitaGraficos = { dia, tiempo, semanas, meses, acumulado, medidor, barras, ruta, mes, etapas, chispa, columnitas, km };
+  window.OrbitaGraficos = { dia, tiempo, semanas, sueno, meses, acumulado, medidor, barras, ruta, mes, etapas, chispa, columnitas, km };
 })();

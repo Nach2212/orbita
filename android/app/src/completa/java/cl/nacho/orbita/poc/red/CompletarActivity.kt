@@ -23,6 +23,7 @@ class CompletarActivity : AppCompatActivity() {
         Pantalla(this).run {
             titulo("¿Cómo te sentiste?")
             texto(intent.getStringExtra("detalle").orEmpty(), 15f, arriba = 4)
+            if (grupo == null) texto("El reloj no dijo qué fue. Calistenia va en «Calistenia o fuerza» y se anota así en Registro fisico.", arriba = 4)
             val tipo = elegir("Tipo", GRUPOS, grupo)
             val rpe = elegir("Esfuerzo, de 1 a 10", (1..10).map { "$it" to "$it" })
             val dolor = elegir("Dolor, de 0 a 10", (0..10).map { "$it" to "$it" })
@@ -61,7 +62,7 @@ class CompletarActivity : AppCompatActivity() {
     }
 
     private companion object {
-        val GRUPOS = listOf("trote" to "Trote", "fuerza" to "Fuerza", "cerro" to "Cerro", "movilidad" to "Movilidad", "cardio" to "Natación o bici")
+        val GRUPOS = listOf("trote" to "Trote", "fuerza" to "Calistenia o fuerza", "cerro" to "Cerro", "movilidad" to "Movilidad", "cardio" to "Natación o bici")
         /** Mismas opciones del formulario (FORM_ZONAS en cerebro/Dia.gs). */
         val ZONAS = listOf("Ninguna", "Fascitis plantar / Pie", "Muñeca izquierda", "Lumbar (T12-L2)", "Fatiga muscular normal de entreno")
     }
