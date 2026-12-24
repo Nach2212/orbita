@@ -143,6 +143,9 @@ class WidgetMarte : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) { pintar(context); PintarWorker.programar(context) }
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, opciones: Bundle) = pintar(context)
 
+    /** Meta de entrenos por semana y carrera (vacía si no hay). */
+    data class Metas(val semana: Int, val carrera: String)
+
     companion object {
         /** Si el cerebro todavía no manda la meta (Z_Metas.gs sin publicar o sin red la primera vez). */
         const val META_POR_DEFECTO = 6
@@ -152,7 +155,6 @@ class WidgetMarte : AppWidgetProvider() {
          * (deporte · entrenos_semana, deporte · carrera) y las manda en deporte.metas. Se usa el último resumen guardado,
          * así sirve sin red. Sin dato: 6 entrenos y sin carrera.
          */
-        data class Metas(val semana: Int, val carrera: String)
 
         fun metas(resumen: String): Metas {
             val m = runCatching { JSONObject(resumen).optJSONObject("deporte")?.optJSONObject("metas") }.getOrNull()
