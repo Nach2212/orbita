@@ -41,7 +41,8 @@ object AvisosOrbita {
     val ACCIONES_PERMITIDAS = setOf("plan_responder")
 
     data class Boton(val texto: String, val accion: String, val datos: String)
-    data class Aviso(val id: String, val titulo: String, val texto: String, val prioridad: String, val botones: List<Boton>)
+    data class Aviso(val id: String, val titulo: String, val texto: String, val prioridad: String, val botones: List<Boton>,
+                     val vence: Long = 0, val enlace: String = "")
 
     /** Lee la respuesta de avisos_pendientes. Lo que venga mal armado se salta; botones de otras acciones se descartan. */
     fun leer(json: String): List<Aviso> {
@@ -59,26 +60,45 @@ object AvisosOrbita {
                 else Boton(texto.take(30), accion, (b.optJSONObject("datos") ?: JSONObject()).toString())
             }.take(3)                                              // Android muestra hasta 3 botones
             Aviso(id.take(80), o.optString("titulo").trim().ifEmpty { "Órbita" }.take(80), o.optString("texto").trim().take(500),
-                o.optString("prioridad"), botones)
+                o.optString("prioridad"), botones, o.optLong("vence", 0L), enlaceSeguro(o.optString("enlace")))
         }
     }
 
     /** ids nuevos según lo ya mostrado en este celular. */
     fun nuevos(avisos: List<Aviso>, yaMostrados: Set<String>) = avisos.filter { it.id !in yaMostrados }
 
+    fun vencido(a: Aviso, ahoraMs: Long) = a.vence in 1 until ahoraMs
+
+    /** Solo se abre un enlace a tus planillas o a tu Drive en Google; cualquier otro, se abre la app. */
+    fun enlaceSeguro(u: String): String =
+        u.trim().takeIf { Regex("""^https://(docs|drive)\.google\.com/[^\s]*$""").matches(it) }.orEmpty()
+
+    /**
+     * Si las notificaciones de la app (o un canal de avisos) están apagadas, no se piden: pedirlos le dice al cerebro
+     * que la app los entrega, y el canal viejo (ntfy) se callaría.
+     */
+    fun sePuedenMostrar(context: Context): Boolean {
+        if (!puede(context) || !NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
+        val nm = context.getSystemService(NotificationManager::class.java)
+        return listOf(CANAL, CANAL_URGENTE).none { nm.getNotificationChannel(it)?.importance == NotificationManager.IMPORTANCE_NONE }
+    }
+
     /** Ronda completa. Si el cerebro aún no conoce la acción, no hace nada ni deja error a la vista. */
     fun ronda(context: Context, cliente: Cliente) {
         val reg = Registro(context)
         reg.pendientesDeVisto().takeIf { it.isNotEmpty() }?.let { marcarVistos(cliente, reg, it) }
-        val r = cliente.llamar("avisos_pendientes")
+        if (!sePuedenMostrar(context)) return
+        val r = cliente.llamar("avisos_pendientes")            // Cliente manda un "pedido" nuevo en cada llamada
         if (r !is Cliente.Respuesta.Bien) return
-        val nuevos = nuevos(leer(r.json), reg.mostrados())
+        val todos = leer(r.json)
+        val ahora = System.currentTimeMillis()
         val ids = mutableListOf<String>()
-        for (a in nuevos) {
+        for (a in nuevos(todos, reg.mostrados())) {
+            if (vencido(a, ahora)) { reg.marcarMostrado(a.id); ids += a.id; continue }   // ya no sirve: se marca sin mostrarlo
             if (mostrar(context, a)) { reg.marcarMostrado(a.id); ids += a.id }
         }
         // los que ya se habían mostrado pero el cerebro todavía da por pendientes también se marcan
-        val repetidos = leer(r.json).map { it.id }.filter { it in reg.mostrados() && it !in ids }
+        val repetidos = todos.map { it.id }.filter { it in reg.mostrados() && it !in ids }
         if (ids.isNotEmpty() || repetidos.isNotEmpty()) marcarVistos(cliente, reg, ids + repetidos)
     }
 
@@ -90,7 +110,9 @@ object AvisosOrbita {
     private fun puede(c: Context) = Build.VERSION.SDK_INT < 33 ||
         ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    private fun idNotif(id: String) = 2_000_000 + Math.floorMod(id.hashCode(), 900_000)
+    /** La notificación se identifica por el id del aviso (como etiqueta) y este número fijo. */
+    const val ID_NOTIF = 3_000_001
+    private fun codigo(id: String) = Math.floorMod(id.hashCode(), 900_000)
 
     /** false si el celular no deja mostrar notificaciones: así se vuelve a intentar en la próxima ronda. */
     fun mostrar(context: Context, a: Aviso): Boolean {
@@ -100,7 +122,8 @@ object AvisosOrbita {
         nm.createNotificationChannel(NotificationChannel(CANAL, "Avisos de Órbita", NotificationManager.IMPORTANCE_DEFAULT))
         nm.createNotificationChannel(NotificationChannel(CANAL_URGENTE, "Avisos urgentes de Órbita", NotificationManager.IMPORTANCE_HIGH))
         val canal = if (urgente) CANAL_URGENTE else CANAL
-        val n = idNotif(a.id)
+        val n = codigo(a.id)
+        val abrir = if (a.enlace.isNotEmpty()) Intent(Intent.ACTION_VIEW, android.net.Uri.parse(a.enlace)) else OrbitaActivity.abrir(context, "hoy")
         val publica = NotificationCompat.Builder(context, canal).setSmallIcon(R.drawable.aviso).setContentTitle("Aviso de Órbita").build()
         val b = NotificationCompat.Builder(context, canal)
             .setSmallIcon(R.drawable.aviso)
@@ -110,14 +133,14 @@ object AvisosOrbita {
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(publica)
             .setAutoCancel(true)
-            .setContentIntent(PendingIntent.getActivity(context, n, OrbitaActivity.abrir(context, "hoy"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            .setContentIntent(PendingIntent.getActivity(context, n, abrir, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         a.botones.forEachIndexed { i, bt ->
             val intent = Intent(context, AvisoBotonReceiver::class.java)
-                .putExtra("notif", n).putExtra("accion", bt.accion).putExtra("datos", bt.datos).putExtra("texto", bt.texto)
+                .putExtra("tag", a.id).putExtra("accion", bt.accion).putExtra("datos", bt.datos).putExtra("texto", bt.texto)
             val pi = PendingIntent.getBroadcast(context, n * 4 + i, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             b.addAction(NotificationCompat.Action.Builder(0, bt.texto, pi).setAuthenticationRequired(true).build())
         }
-        NotificationManagerCompat.from(context).notify(n, b.build())
+        NotificationManagerCompat.from(context).notify(a.id, ID_NOTIF, b.build())
         return true
     }
 
@@ -140,11 +163,11 @@ class AvisoBotonReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val accion = intent.getStringExtra("accion") ?: return
         if (accion !in AvisosOrbita.ACCIONES_PERMITIDAS) return
-        val notif = intent.getIntExtra("notif", 0)
-        NotificationManagerCompat.from(context).cancel(notif)
-        WorkManager.getInstance(context).enqueueUniqueWork("aviso_$notif", ExistingWorkPolicy.KEEP,
+        val tag = intent.getStringExtra("tag").orEmpty()
+        NotificationManagerCompat.from(context).cancel(tag, AvisosOrbita.ID_NOTIF)
+        WorkManager.getInstance(context).enqueueUniqueWork("aviso_$tag", ExistingWorkPolicy.KEEP,
             OneTimeWorkRequestBuilder<AvisoBotonWorker>()
-                .setInputData(workDataOf("accion" to accion, "datos" to intent.getStringExtra("datos"), "texto" to intent.getStringExtra("texto"), "notif" to notif))
+                .setInputData(workDataOf("accion" to accion, "datos" to intent.getStringExtra("datos"), "texto" to intent.getStringExtra("texto")))
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                 .build())
@@ -158,9 +181,14 @@ class AvisoBotonWorker(context: Context, params: WorkerParameters) : CoroutineWo
         val cliente = Conexion(applicationContext).cliente() ?: return@withContext Result.failure()
         val datos = inputData.getString("datos")?.takeIf { runCatching { JSONObject(it) }.isSuccess } ?: "{}"
         when (val r = cliente.llamar(accion, datos)) {
-            is Cliente.Respuesta.Bien -> Result.success()
+            is Cliente.Respuesta.Bien -> {
+                // la confirmación ("Listo, moví…", con Volver atrás) llega como aviso nuevo: se pide al tiro
+                runCatching { AvisosOrbita.ronda(applicationContext, cliente) }
+                Result.success()
+            }
             is Cliente.Respuesta.Mal -> if (r.seguir && r.codigo == "red" && runAttemptCount < 5) Result.retry() else {
-                // el cerebro dijo que no (ya respondida, cambio a mano…): él mismo avisa el motivo; acá no se repite
+                // el cerebro dijo que no (ya respondida, cambio a mano…): él mismo deja un aviso con el motivo; se pide al tiro
+                runCatching { AvisosOrbita.ronda(applicationContext, cliente) }
                 Result.failure()
             }
         }

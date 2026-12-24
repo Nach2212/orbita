@@ -43,4 +43,21 @@ class AvisosOrbitaTest {
         assertTrue(AvisosOrbita.leer("no es json").isEmpty())
         assertTrue(AvisosOrbita.leer("""{"ok":true,"avisos":[{"id":5,"titulo":"","texto":"x"}]}""").let { it.size == 1 && it[0].id == "5" && it[0].titulo == "Órbita" })
     }
+
+    @Test
+    fun loVencidoNoSeMuestra() {
+        val a = AvisosOrbita.leer("""{"ok":true,"avisos":[{"id":"v","titulo":"t","texto":"x","vence":1000,"creado":1}]}""")[0]
+        assertEquals(1000L, a.vence)
+        assertTrue(AvisosOrbita.vencido(a, 2000))
+        assertTrue(!AvisosOrbita.vencido(a, 500))
+        assertTrue(!AvisosOrbita.vencido(a.copy(vence = 0), 2000))
+    }
+
+    @Test
+    fun soloAbreEnlacesDeGoogle() {
+        assertEquals("https://docs.google.com/spreadsheets/d/abc/edit#gid=1", AvisosOrbita.enlaceSeguro("https://docs.google.com/spreadsheets/d/abc/edit#gid=1"))
+        assertEquals("", AvisosOrbita.enlaceSeguro("https://docs.google.com.malo.cl/x"))
+        assertEquals("", AvisosOrbita.enlaceSeguro("javascript:alert(1)"))
+        assertEquals("", AvisosOrbita.enlaceSeguro(""))
+    }
 }
