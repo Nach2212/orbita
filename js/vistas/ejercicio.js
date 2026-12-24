@@ -43,7 +43,7 @@
     if (!p || !p.ok) { v.innerHTML = `<header class="titulo"><h1>Ejercicio</h1></header>${U.falta('Tus entrenos necesitan algo', p && p.falta)}`; return; }
     const u = p.ultimo, hoy = D.agenda(d.eventos, ahora).hoy.find(D.esEntreno), semanas = p.semanas || [];
     const dias = p.dias || p.ultimos || [], meta = Number((String(p.meta || '').match(/(\d{1,3})\s*k/i) || [])[1]) || 0, largo = Math.max(0, ...dias.filter((x) => x.fecha > ahora - 28 * 864e5).filter((x) => x.grupo === 'trote').map((x) => x.km || 0));
-    v.innerHTML = `<header class="titulo"><h1>Ejercicio</h1>${p.meta ? `<p>Rumbo a ${U.esc(p.meta)}</p>` : ''}</header>
+    v.innerHTML = `<header class="titulo"><h1>Ejercicio</h1>${p.meta ? `<p>Meta: ${U.esc(p.meta)}</p>` : ''}</header>
       ${u && u.dolor >= 6 ? `<p class="destacado lv-crit">Dolor ${u.dolor} de 10${u.zona ? ' en ' + U.esc(u.zona.toLowerCase()) : ''} en tu último registro. Hoy conviene descanso o movilidad.</p>` : ''}
       ${meta && largo ? `<section class="sec">${G.ruta(largo, meta)}</section>` : ''}
       <div class="dos"><div>

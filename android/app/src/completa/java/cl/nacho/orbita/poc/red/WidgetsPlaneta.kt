@@ -227,11 +227,11 @@ class WidgetMarte : AppWidgetProvider() {
             l.texto("$n de ${mt.semana}", 16f, 34f, 26f, Tinta.BLANCO, peso = Typeface.BOLD)
             l.texto(bajada(n, mt.semana), 16f, 52f, 13f, Tinta.TENUE)
             if (mt.carrera.isNotEmpty()) {
-                // "rumbo a Ironman sprint" puede no caber al lado de Marte: en ese caso va en dos líneas
+                // "Meta: Ironman sprint" puede no caber al lado de Marte: en ese caso va en dos líneas
                 val tope = w * 0.33f + 10f
-                val frase = "rumbo a ${mt.carrera}"
+                val frase = "Meta: ${mt.carrera}"
                 if (l.medir(frase, 12f) <= tope) l.textoCorto(frase, 16f, 68f, 12f, Tinta.TENUE, tope)
-                else { l.texto("rumbo a", 16f, 68f, 12f, Tinta.TENUE); l.textoCorto(mt.carrera, 16f, 83f, 12f, Tinta.TENUE, tope) }
+                else { l.texto("Meta:", 16f, 68f, 12f, Tinta.TENUE); l.textoCorto(mt.carrera, 16f, 83f, 12f, Tinta.TENUE, tope) }
             }
             // Marte con siete lunas en órbita, una por día
             val fila = 48f
@@ -280,8 +280,8 @@ class WidgetMarte : AppWidgetProvider() {
         /** Marte en 2 × 2 (diseño mosaico): título, planeta al centro, la cuenta y los siete días abajo (los mismos lugares tocables). */
         private fun chico(l: Lienzo, w: Float, h: Float, semana: List<Long>, marcados: Set<Long>, hoy: Long, n: Int, meta: Int, carrera: String): android.graphics.Bitmap {
             val k = (h / 189f).coerceIn(0.6f, 1.3f)
-            // título: la carrera si hay ("Rumbo a Ironman sprint"; si no cabe, solo el nombre) o "Entreno"
-            val titulo = when { carrera.isEmpty() -> "Entreno"; l.medir("Rumbo a $carrera", 12f) <= w - 32f -> "Rumbo a $carrera"; else -> carrera }
+            // título: la meta si hay ("Meta: Ironman sprint"; si no cabe, solo el nombre) o "Entreno"
+            val titulo = when { carrera.isEmpty() -> "Entreno"; l.medir("Meta: $carrera", 12f) <= w - 32f -> "Meta: $carrera"; else -> carrera }
             l.textoCorto(titulo, 16f, 28f * min(1f, k), 12f, Tinta.TENUE, w - 32f)
             val r = 24f * min(1f, k)
             val cx = w / 2f; val cy = 64f * k

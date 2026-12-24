@@ -76,17 +76,19 @@ class Pantalla(private val act: AppCompatActivity) {
         }
     }
 
+    /** Título de sección (3.4): más grande, con un punto cian adelante y más aire arriba, como en la app. */
     fun seccion(texto: String) {
-        texto(texto, 17f, Colores.texto, arriba = 32).apply {
+        val conPunto = android.text.SpannableString("●  $texto").apply {
+            setSpan(android.text.style.ForegroundColorSpan(android.graphics.Color.parseColor("#22D3EE")), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(android.text.style.RelativeSizeSpan(0.7f), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        texto("", 21f, Colores.texto, arriba = 40).apply {
+            text = conPunto
             typeface = Typeface.DEFAULT_BOLD
             marcarTitulo(this)
         }
         columna.addView(View(act).apply {
-            setBackgroundColor(Colores.linea)
-            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(1)).apply {
-                topMargin = dp(8)
-                bottomMargin = dp(4)
-            }
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(6))
         })
     }
 

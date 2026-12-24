@@ -220,7 +220,8 @@ small { display: block; font-size: 14px; color: var(--fg-2); }
   .grid .ancha { grid-column: 1 / -1; }
 }
 .card-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--linea); }
-.card-titulo { font-size: 18px; font-weight: 600; margin: 0; }
+.card-titulo { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; margin: 0; }
+.card-titulo::before { content: ''; flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--cian); }
 .card-meta { font-size: 13px; color: var(--fg-3); white-space: nowrap; }
 .card.aviso h3 { margin: 0 0 4px; font-size: 16px; color: var(--warn); }
 .card.aviso p { margin: 0; color: var(--fg-2); font-size: 14px; }

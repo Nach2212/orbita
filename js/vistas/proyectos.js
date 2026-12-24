@@ -30,7 +30,7 @@
           ${con.length ? `<ul class="filas">${con.map((x) => activo(x, ahora)).join('')}</ul>` : '<p class="vacio">Ningún proyecto activo tiene un paso anotado.</p>'}
           ${sin.length ? `<h3>Sin paso anotado</h3><ul class="filas">${sin.map((x) => `<li><span class="que"><b>${nombre(x, 'activos')}</b>${G.etapas(x.estado)}</span></li>`).join('')}</ul>` : ''}
         </section>
-        <section class="sec"><h2>Fondos por cerrar</h2>${fondos.length ? `${G.tiempo(fondos.map((f) => ({ dias: D.diasDe(f, ahora), texto: f.organismo })), ahora)}<ul class="filas">${fondos.map((f) => fondo(f, ahora)).join('')}</ul>` : '<p class="vacio">No hay fondos abiertos con fecha.</p>'}</section>
+        <section class="sec p-ambar"><h2>Fondos por cerrar</h2>${fondos.length ? `${G.tiempo(fondos.map((f) => ({ dias: D.diasDe(f, ahora), texto: f.organismo })), ahora)}<ul class="filas">${fondos.map((f) => fondo(f, ahora)).join('')}</ul>` : '<p class="vacio">No hay fondos abiertos con fecha.</p>'}</section>
       </div>
       <div class="plegables">${grupo('pausa', 'En pausa', g.pausa)}${grupo('terminados', 'Terminados', g.terminados)}${grupo('ideas', 'Ideas', g.ideas)}</div>`;
   };

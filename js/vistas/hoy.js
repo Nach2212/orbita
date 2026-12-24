@@ -2,7 +2,9 @@
 (function () {
   const U = window.OrbitaUI, D = window.OrbitaDatos, A = window.OrbitaAcciones, G = window.OrbitaGraficos;
 
-  const seccion = (titulo, cuerpo, clase = '') => `<section class="sec ${clase}"><h2>${titulo}</h2>${cuerpo}</section>`;
+  // cada sección con su color de punto (3.4): Agenda cian, Plazos ámbar, Entreno rosa, Prioridades lila
+  const COLOR = { Plazos: 'p-ambar', Entreno: 'p-rosa', Prioridades: 'p-lila' };
+  const seccion = (titulo, cuerpo, clase = '') => `<section class="sec ${COLOR[titulo] || ''} ${clase}"><h2>${titulo}</h2>${cuerpo}</section>`;
   const vacio = (t) => `<p class="vacio">${t}</p>`;
 
   function filaEvento(e, ahora) {
