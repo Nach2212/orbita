@@ -30,6 +30,8 @@ object HealthSyncManager {
         HealthPermission.getReadPermission(DistanceRecord::class)
     )
 
+    val PERMISO_SUENO: String = HealthPermission.getReadPermission(androidx.health.connect.client.records.SleepSessionRecord::class)
+
     data class EstadoHealthConnect(
         val disponible: Boolean,
         val mensaje: String,
@@ -57,6 +59,8 @@ object HealthSyncManager {
         ) {
             extras.add(HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY)
         }
+        // sueño: opcional, para el plan de entreno. Si no lo das, los entrenos siguen igual.
+        extras.add(PERMISO_SUENO)
         return PERMISOS_BASE + extras
     }
 

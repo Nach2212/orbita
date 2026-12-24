@@ -29,6 +29,7 @@ class EnvioWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                 val con = Conexion(context)
                 val cliente = con.cliente() ?: return@withContext true
                 val falla = enviarTodo(context, con, cliente)
+                if (falla == null) runCatching { Sueno.enviar(context, con, cliente) }   // sin permiso de sueño, simplemente no manda nada
                 con.error = falla?.mensaje ?: ""
                 if (falla == null) con.ultimoEnvio = System.currentTimeMillis()
                 falla == null || !falla.seguir || falla.codigo == "sin_acceso"
@@ -55,9 +56,8 @@ class EnvioWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
             for ((huella, linea) in pendientes(store.leerLineas(store.archivoNotificaciones))) {
                 when (val r = cliente.llamar("mov_nuevo", Cliente.avisoAEnviar(linea))) {
                     is Cliente.Respuesta.Mal -> if (r.seguir) return r
-                    is Cliente.Respuesta.Bien -> if (JsonUtil.leerCampoString(r.json, "estado") != null) {
-                        Avisos.banco(context, linea, JsonUtil.leerCampoString(r.json, "categoria") ?: "")
-                    }
+                    // con botones: gasto y de qué, o traspaso entre tus cuentas. Un traspaso que el cerebro ya emparejó no pregunta nada.
+                    is Cliente.Respuesta.Bien -> AccionBanco.leer(linea, r.json)?.let { AccionBanco.mostrar(context, it) }
                 }
                 con.marcarEnviado(huella)
             }
@@ -72,7 +72,7 @@ class EnvioWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                 is Cliente.Respuesta.Mal -> r
                 is Cliente.Respuesta.Bien -> {
                     con.resumen = r.json
-                    if (JsonUtil.leerCampoNumero(r.json, "porRevisar") == 0.0) Avisos.quitarBanco(context)
+                    if (JsonUtil.leerCampoNumero(r.json, "porRevisar") == 0.0) { Avisos.quitarBanco(context); AccionBanco.quitarTodas(context) }
                     Widgets.pintar(context)
                     null
                 }

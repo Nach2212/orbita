@@ -28,6 +28,11 @@ object TiempoChile {
 
     fun corto(instant: Instant): String = FMT_CORTO.format(instant)
 
+    private val FMT_FECHA: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(ZONA_CHILE)
+
+    /** Día en Chile, como "2026-12-24". */
+    fun fecha(instant: Instant): String = FMT_FECHA.format(instant)
+
     fun minutosEntre(inicio: Instant, fin: Instant): Long =
         Duration.between(inicio, fin).toMinutes()
 }

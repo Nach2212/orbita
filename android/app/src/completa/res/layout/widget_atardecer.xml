@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <ImageView
+        android:id="@+id/lienzo"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY" />
+    <!-- La hora de ahora: el teléfono la mueve solo, cada minuto -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+        <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="40" />
+        <TextClock
+            android:id="@+id/reloj"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:format12Hour="H:mm"
+            android:format24Hour="H:mm"
+            android:timeZone="America/Santiago"
+            android:gravity="center_horizontal"
+            android:textColor="#FFFFFF"
+            android:textSize="40sp"
+            android:fontFamily="sans-serif-light" />
+        <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="60" />
+    </LinearLayout>
+</FrameLayout>

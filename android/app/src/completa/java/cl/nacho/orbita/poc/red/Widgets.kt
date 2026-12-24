@@ -21,6 +21,9 @@ import org.json.JSONObject
 /** Los widgets de inicio. Se agregan por separado, leen el último resumen guardado y al tocarlos abren su parte de Órbita. */
 abstract class WidgetOrbita(private val pagina: String) : AppWidgetProvider() {
 
+    /** Alto disponible del widget que se está dibujando, en dp. */
+    protected var alto: Float = 120f
+
     /** [ancho] es el espacio para dibujar, en dp. */
     protected abstract fun vista(context: Context, r: JSONObject?, con: Conexion, ancho: Float): RemoteViews
 
@@ -39,6 +42,7 @@ abstract class WidgetOrbita(private val pagina: String) : AppWidgetProvider() {
         val abrir = PendingIntent.getActivity(context, 10 + pagina.hashCode(), OrbitaActivity.abrir(context, pagina), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         manager.getAppWidgetIds(ComponentName(context, javaClass)).forEach { id ->
             val ancho = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
+            alto = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 120).toFloat().coerceIn(90f, 600f)
             val v = vista(context, r, con, (ancho - 28f).coerceIn(80f, 600f))
             v.setOnClickPendingIntent(android.R.id.background, abrir)
             manager.updateAppWidget(id, v)
@@ -66,7 +70,11 @@ object Widgets {
     private val HORA = DateTimeFormatter.ofPattern("HH:mm").withZone(TiempoChile.ZONA_CHILE)
 
     fun hora(ms: Long): String = HORA.format(Instant.ofEpochMilli(ms))
-    fun pintar(context: Context) = listOf(WidgetHoy(), WidgetAire(), WidgetPlazos()).forEach { it.pintar(context) }
+    fun pintar(context: Context) {
+        listOf(WidgetHoy(), WidgetAire(), WidgetPlazos()).forEach { it.pintar(context) }
+        WidgetAtardecer.pintar(context)
+        WidgetMarte.pintar(context)
+    }
     fun JSONArray?.objetos(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).map { getJSONObject(it) }
 }
 
@@ -115,20 +123,17 @@ class WidgetHoy : WidgetOrbita("hoy") {
 /** Lo que mide K-PLER. Al tocarlo abre Casa, que está en vivo. */
 class WidgetAire : WidgetOrbita("casa") {
 
-    override fun vista(context: Context, r: JSONObject?, con: Conexion, ancho: Float) = RemoteViews(context.packageName, R.layout.widget_aire).apply {
+    override fun vista(context: Context, r: JSONObject?, con: Conexion, ancho: Float) = RemoteViews(context.packageName, R.layout.widget_lienzo).apply {
         val a = with(Widgets) { r?.optJSONArray("aire").objetos() }.firstOrNull()
         val medido = a?.optLong("t") ?: 0L
-        val lectura = Aire.leer(if (a == null || a.isNull("co2")) null else a.optInt("co2"), System.currentTimeMillis() - medido)
-        poner(R.id.lugar, a?.optString("lugar").orEmpty().ifBlank { "Aire" })
-        poner(R.id.co2, lectura.cifra)
-        setTextColor(R.id.co2, Color.parseColor(lectura.color))
-        val curva = a?.optJSONArray("curva")
-        val puntos = if (curva == null) emptyList() else (0 until curva.length()).map { curva.getJSONArray(it) }.map { it.getLong(0) to it.getInt(1) }
-        dibujar(context, ancho, 44f, puntos.size > 1, "CO₂ de las últimas 24 horas") { curva(puntos, System.currentTimeMillis(), Color.parseColor(lectura.color)) }
-        poner(R.id.estado, if (r == null) Widgets.SIN_CONECTAR else lectura.texto)
+        val lectura = if (r == null) Aire.Lectura("", Widgets.SIN_CONECTAR, "#94A3B8")
+            else Aire.leer(if (a == null || a.isNull("co2")) null else a.optInt("co2"), System.currentTimeMillis() - medido)
         val temp = if (a == null || a.isNull("temp")) null else String.format(Locale.forLanguageTag("es-CL"), "%.1f°", a.optDouble("temp"))
         val hum = if (a == null || a.isNull("hum")) null else "${a.optInt("hum")}% hum."
-        poner(R.id.clima, listOfNotNull(temp, hum, if (medido > 0) Widgets.hora(medido) else null).joinToString("  "))
+        val detalle = listOfNotNull(temp, hum, if (medido > 0) Widgets.hora(medido) else null).joinToString("  ")
+        val lugar = a?.optString("lugar").orEmpty().ifBlank { "Aire de la pieza" }
+        setImageViewBitmap(R.id.lienzo, AirePlaneta.dibujar(context, ancho + 28f, alto, lugar, lectura, detalle))
+        setContentDescription(R.id.lienzo, "$lugar: ${lectura.cifra} ${lectura.texto}")
     }
 }
 
