@@ -36,6 +36,8 @@ class EnvioWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                 } catch (e: Exception) {
                     EstadoSalud.suenoMal(context, "No pude leer el sueño: ${e.javaClass.simpleName}: ${e.message}")
                 }
+                // avisos del cerebro (antes ntfy): si el cerebro aún no los conoce, no pasa nada a la vista
+                if (falla == null) try { AvisosOrbita.ronda(context, cliente) } catch (e: Exception) { /* se reintenta en la próxima ronda */ }
                 con.error = falla?.mensaje ?: ""
                 if (falla == null) con.ultimoEnvio = System.currentTimeMillis()
                 falla == null || !falla.seguir || falla.codigo == "sin_acceso"

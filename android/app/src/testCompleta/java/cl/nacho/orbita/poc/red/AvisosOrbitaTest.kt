@@ -1,0 +1,46 @@
+package cl.nacho.orbita.poc.red
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AvisosOrbitaTest {
+    private val respuesta = """{"ok":true,"avisos":[
+        {"id":"a1","titulo":"Dormiste 5,2 h","texto":"¿Muevo el trote de hoy a mañana?","prioridad":"alta","creado":"2026-12-24T08:10:00-03:00",
+         "botones":[{"texto":"Muévelo","accion":"plan_responder","datos":{"id":"p7","respuesta":"mover"}},
+                    {"texto":"Déjalo así","accion":"plan_responder","datos":{"id":"p7","respuesta":"dejar"}},
+                    {"texto":"Borrar todo","accion":"mov_descartar","datos":{"huella":"x"}}]},
+        {"id":"a2","titulo":"K-PLER","texto":"Abre la ventana","prioridad":"","creado":"","botones":[]},
+        {"titulo":"sin id"},
+        "basura"
+    ]}"""
+
+    @Test
+    fun leeLosAvisosYSaltaLosMalArmados() {
+        val a = AvisosOrbita.leer(respuesta)
+        assertEquals(listOf("a1", "a2"), a.map { it.id })
+        assertEquals("Dormiste 5,2 h", a[0].titulo)
+        assertEquals("alta", a[0].prioridad)
+    }
+
+    @Test
+    fun soloAceptaBotonesDelPlan() {
+        val b = AvisosOrbita.leer(respuesta)[0].botones
+        assertEquals(listOf("Muévelo", "Déjalo así"), b.map { it.texto })
+        assertTrue(b.all { it.accion == "plan_responder" })
+        assertTrue(b[0].datos.contains("\"respuesta\":\"mover\"") && b[0].datos.contains("\"id\":\"p7\""))
+    }
+
+    @Test
+    fun noRepiteLoYaMostrado() {
+        val a = AvisosOrbita.leer(respuesta)
+        assertEquals(listOf("a2"), AvisosOrbita.nuevos(a, setOf("a1")).map { it.id })
+    }
+
+    @Test
+    fun respuestaRaraNoRevienta() {
+        assertTrue(AvisosOrbita.leer("""{"ok":false,"error":"accion_desconocida"}""").isEmpty())
+        assertTrue(AvisosOrbita.leer("no es json").isEmpty())
+        assertTrue(AvisosOrbita.leer("""{"ok":true,"avisos":[{"id":5,"titulo":"","texto":"x"}]}""").let { it.size == 1 && it[0].id == "5" && it[0].titulo == "Órbita" })
+    }
+}

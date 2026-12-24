@@ -24,8 +24,8 @@ android {
         create("completa") {
             dimension = "red"
             applicationId = "cl.nacho.orbita.app"
-            versionCode = 3
-            versionName = "3.0"
+            versionCode = 4
+            versionName = "3.1"
         }
     }
 
@@ -80,4 +80,5 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("androidx.health.connect:connect-client:1.1.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")   // org.json de verdad para los tests en el PC (el de Android es solo de mentira ahí)
 }

@@ -12,6 +12,7 @@
             </intent-filter>
         </activity>
         <receiver android:name=".red.AccionBancoReceiver" android:exported="false" />
+        <receiver android:name=".red.AvisoBotonReceiver" android:exported="false" />
         <activity android:name=".red.CompletarActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <receiver android:name=".red.WidgetHoy" android:exported="false" android:label="Órbita, hoy">
             <intent-filter>
