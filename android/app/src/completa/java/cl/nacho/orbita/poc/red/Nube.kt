@@ -33,13 +33,26 @@ import kotlinx.coroutines.withContext
 object Nube {
     const val NOTA = "Los avisos del banco y tus entrenos van a tu Órbita. Las claves y los números de tarjeta se descartan aquí, antes de salir."
 
+    /** Pide una ronda. Si ya hay una corriendo no la corta (antes REPLACE la cancelaba a medio leer el sueño): la marca para otra vuelta. */
     fun enviarPendientes(context: Context) {
         if (Conexion(context).cliente() == null) return
-        WorkManager.getInstance(context).enqueueUniqueWork("orbita_envio", ExistingWorkPolicy.REPLACE,
+        otraRonda(context, true)
+        WorkManager.getInstance(context).enqueueUniqueWork("orbita_envio", ExistingWorkPolicy.KEEP,
             OneTimeWorkRequestBuilder<EnvioWorker>()
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
                 .build())
+    }
+
+    /** Marca o lee (y borra) el pedido de otra ronda mientras una está corriendo. */
+    fun otraRonda(context: Context, marcar: Boolean) =
+        context.getSharedPreferences("orbita_red_ronda", Context.MODE_PRIVATE).edit().putBoolean("otra", marcar).commit()
+
+    fun otraRonda(context: Context): Boolean {
+        val p = context.getSharedPreferences("orbita_red_ronda", Context.MODE_PRIVATE)
+        val hay = p.getBoolean("otra", false)
+        if (hay) p.edit().putBoolean("otra", false).commit()
+        return hay
     }
 
     fun seccion(act: AppCompatActivity, p: Pantalla): () -> Unit {

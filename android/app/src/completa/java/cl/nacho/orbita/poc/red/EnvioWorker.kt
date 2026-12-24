@@ -10,6 +10,7 @@ import cl.nacho.orbita.poc.util.JsonUtil
 import cl.nacho.orbita.poc.util.TiempoChile
 import java.time.Duration
 import java.time.OffsetDateTime
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -24,8 +25,21 @@ class EnvioWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         private val turno = Mutex()
         private const val HORA = 3_600_000L
 
-        /** Devuelve false si conviene reintentar. El detalle queda en Conexion.error. */
+        /**
+         * Devuelve false si conviene reintentar. El detalle queda en Conexion.error.
+         * Si mientras corre llega otro pedido (Nube.enviarPendientes), da otra vuelta al final en vez de cortar la que va.
+         */
         suspend fun correr(context: Context): Boolean = turno.withLock {
+            var ok: Boolean
+            var vueltas = 0
+            do {
+                Nube.otraRonda(context, false)
+                ok = unaRonda(context)
+            } while (ok && Nube.otraRonda(context) && ++vueltas < 3)
+            ok
+        }
+
+        private suspend fun unaRonda(context: Context): Boolean =
             withContext(Dispatchers.IO) {
                 val con = Conexion(context)
                 val cliente = con.cliente() ?: return@withContext true
@@ -33,16 +47,17 @@ class EnvioWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                 // el sueño no frena lo demás, pero si falla queda escrito por qué (Ajustes y la vista Ejercicio lo muestran)
                 if (falla == null) try { Sueno.enviar(context, con, cliente) } catch (e: SecurityException) {
                     EstadoSalud.suenoMal(context, "Health Connect no dejó leer el sueño en segundo plano. En Health Connect, Permisos de apps, esta app: activa Leer datos en segundo plano.")
+                } catch (e: CancellationException) {
+                    throw e                                           // Android paró el trabajo: no es un error del sueño
                 } catch (e: Exception) {
                     EstadoSalud.suenoMal(context, "No pude leer el sueño: ${e.javaClass.simpleName}: ${e.message}")
                 }
                 // avisos del cerebro (antes ntfy): si el cerebro aún no los conoce, no pasa nada a la vista
-                if (falla == null) try { AvisosOrbita.ronda(context, cliente) } catch (e: Exception) { /* se reintenta en la próxima ronda */ }
+                if (falla == null) try { AvisosOrbita.ronda(context, cliente) } catch (e: CancellationException) { throw e } catch (e: Exception) { /* se reintenta en la próxima ronda */ }
                 con.error = falla?.mensaje ?: ""
                 if (falla == null) con.ultimoEnvio = System.currentTimeMillis()
                 falla == null || !falla.seguir || falla.codigo == "sin_acceso"
             }
-        }
 
         private fun enviarTodo(context: Context, con: Conexion, cliente: Cliente): Cliente.Respuesta.Mal? {
             val store = ArchivoLocalStore(context)

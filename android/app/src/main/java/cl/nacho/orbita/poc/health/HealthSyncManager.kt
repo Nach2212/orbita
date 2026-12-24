@@ -19,6 +19,7 @@ import cl.nacho.orbita.poc.util.TiempoChile
 import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.CancellationException
 
 /**
  * Lee sesiones de ejercicio desde Health Connect filtrando exclusivamente
@@ -198,6 +199,8 @@ object HealthSyncManager {
             store.registrarSyncHc(false, msg)
             EstadoSalud.ejercicioMal(context, msg)
             ResultadoSync(false, 0, 0, msg)
+        } catch (e: CancellationException) {
+            throw e                                                   // se cerró la pantalla o Android paró el trabajo: no es un error
         } catch (e: Exception) {
             val msg = "Error sync HC: ${e.javaClass.simpleName}: ${e.message}"
             registrarLog(store, disparador, 0, 0, false, msg)
