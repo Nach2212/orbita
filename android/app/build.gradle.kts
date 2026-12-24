@@ -20,20 +20,41 @@ android {
             versionCode = 2
             versionName = "0.2-prueba"
         }
+        // App oficial: va AL LADO de la versión 2.0 del PC (cl.nacho.orbita), con otro nombre de paquete y su propia firma.
         create("completa") {
             dimension = "red"
-            applicationId = "cl.nacho.orbita"
-            versionCode = 2
-            versionName = "2.0"
+            applicationId = "cl.nacho.orbita.app"
+            versionCode = 3
+            versionName = "3.0"
         }
     }
 
     // la variante completa lleva adentro las pantallas de Órbita (las mismas de la raíz del repo)
     sourceSets.getByName("completa").assets.srcDir("build/pantallas")
 
+    // Firma: con FIRMA_ARCHIVO y FIRMA_CLAVE (secretos de GitHub) usa la llave oficial, que nunca entra al repo.
+    // Sin ellos usa firma/prueba.keystore, pública y solo para probar: cambiar de una a otra pide desinstalar una vez.
+    signingConfigs {
+        create("orbita") {
+            val oficial = System.getenv("FIRMA_ARCHIVO")
+            if (oficial != null) {
+                storeFile = file(oficial)
+                storePassword = System.getenv("FIRMA_CLAVE")
+                keyAlias = "orbita"
+                keyPassword = System.getenv("FIRMA_CLAVE")
+            } else {
+                storeFile = rootProject.file("firma/prueba.keystore")
+                storePassword = "android"
+                keyAlias = "prueba"
+                keyPassword = "android"
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("orbita")
         }
     }
 

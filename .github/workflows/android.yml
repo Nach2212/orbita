@@ -1,0 +1,86 @@
+name: App Android (Órbita)
+
+# Compila la app del celular en cada cambio de la rama app-oficial. El APK queda como archivo de la ejecución (Actions),
+# no como versión pública. No toca main. Firma oficial con los secretos FIRMA_KEYSTORE_B64 y FIRMA_CLAVE; sin ellos, la de prueba.
+on:
+  push:
+    branches: [app-oficial]
+    paths: ["android/**", "index.html", "css/**", "js/**", "icons/**", "manifest.webmanifest", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.1.0"
+
+      - name: Kit de Android
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+
+      - name: Llave oficial (si está)
+        env:
+          FIRMA_KEYSTORE_B64: ${{ secrets.FIRMA_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$FIRMA_KEYSTORE_B64" ]; then
+            echo "$FIRMA_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/orbita.jks"
+            echo "FIRMA_ARCHIVO=$RUNNER_TEMP/orbita.jks" >> "$GITHUB_ENV"
+            echo "FIRMA=oficial" >> "$GITHUB_ENV"
+          else
+            echo "FIRMA=prueba" >> "$GITHUB_ENV"
+          fi
+
+      - name: Compilar y probar
+        env:
+          FIRMA_CLAVE: ${{ secrets.FIRMA_CLAVE }}
+        run: |
+          set -o pipefail
+          gradle -p android --no-daemon --console=plain :app:testCompletaDebugUnitTest :app:assembleCompletaRelease 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+
+      - name: Errores como anotaciones
+        if: failure()
+        run: |
+          python3 - "$RUNNER_TEMP/gradle.log" <<'EOF'
+          import re, sys
+          log = open(sys.argv[1], encoding="utf8", errors="replace").read().splitlines()
+          n = 0
+          for l in log:
+              m = re.match(r"^e: file://(?:/home/runner/work/[^/]+/[^/]+/)?(.+?):(\d+):(\d+) (.*)", l)
+              if m and n < 45:
+                  print(f"::error file={m.group(1)},line={m.group(2)},col={m.group(3)}::{m.group(4)[:400]}"); n += 1
+          if n == 0:
+              keep = [l for l in log if re.search(r"error|What went wrong|FAILED|Exception|failed", l, re.I)][:40]
+              for l in keep: print("::error::" + l[:400].replace("%", "%25"))
+          EOF
+
+      - name: Nombre del APK
+        run: |
+          APK=$(ls android/app/build/outputs/apk/completa/release/*.apk | head -1)
+          NOMBRE="Orbita-3.0-$(TZ=America/Santiago date +%Y-%m-%d)-${GITHUB_RUN_NUMBER}-${FIRMA}.apk"
+          mkdir -p salida && cp "$APK" "salida/$NOMBRE"
+          echo "NOMBRE=$NOMBRE" >> "$GITHUB_ENV"
+          echo "::notice::APK listo: $NOMBRE ($(sha256sum "salida/$NOMBRE" | cut -c1-16))"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NOMBRE }}
+          path: salida/${{ env.NOMBRE }}
+          retention-days: 14
