@@ -7,7 +7,7 @@ import org.junit.Test
 
 class NubeTest {
     @Test
-    fun laDireccionDelCerebroSaleDelConfigQueVaEnElApk() {
+    fun laDireccionDeLaWebSeReconoceParaRechazarla() {
         val config = listOf("../../js/config.js", "../js/config.js", "js/config.js").map(::File).first { it.exists() }
         val url = Nube.urlDeConfig(config.readText())
         assertTrue("config.js no trae una dirección válida del cerebro", Cliente.urlValida(url))
