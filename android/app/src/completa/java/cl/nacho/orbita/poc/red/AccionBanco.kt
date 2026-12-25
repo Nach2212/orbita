@@ -209,7 +209,7 @@ class AccionBancoWorker(context: Context, params: WorkerParameters) : CoroutineW
         val d = inputData
         val id = d.getInt("id", 0)
         val cliente = Conexion(applicationContext).cliente()
-            ?: return@withContext fin(id, "Falta conectar", "Abre Órbita nueva y conecta este celular.")
+            ?: return@withContext fin(id, "Falta conectar", "Abre Órbita y conecta este celular.")
         val accion = d.getString("accion").orEmpty()
         val r = when (accion) {
             "deshacer" -> cliente.llamar("deshacer", JsonUtil.objeto("id" to d.getString("cambio")))

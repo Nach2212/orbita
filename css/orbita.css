@@ -346,3 +346,41 @@ small { display: block; font-size: 14px; color: var(--fg-2); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- 4.0: deportes con su color, tu plata con nombre y fechas en grande ---------- */
+.d-bici { --d: #FBBF24; } .d-trote { --d: #FB7185; } .d-nado { --d: #22D3EE; } .d-fuerza { --d: #A78BFA; } .d-movilidad { --d: #34D399; } .d-cardio, .d-otro { --d: #8390A2; }
+.miradas { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; margin: 0 0 36px; max-width: 560px; }
+.vista .miradas a { text-decoration: none; min-width: 0; }
+.mirada > span { font-size: 14px; color: var(--fg-2); } .mirada .total { display: block; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+.mirada i { font-style: normal; font-weight: 400; font-size: 13px; letter-spacing: 0; color: var(--fg-2); margin-left: 3px; }
+.renglones { list-style: none; margin: 0; padding: 0; font-size: 15px; font-variant-numeric: tabular-nums; }
+.renglones li { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 6px 0; border-top: 1px solid var(--linea); } .renglones b { font-weight: 600; white-space: nowrap; } .renglones span { color: var(--fg-2); }
+.mirada [class*='d-'] span::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--d); margin-right: 7px; }
+.mirada .nada b { color: var(--fg-3); font-weight: 500; }
+.mirada small { margin-top: 6px; font-size: 13px; }
+.vista .aire-linea { grid-column: 1 / -1; display: flex; justify-content: space-between; padding: 10px 0 0; border-top: 1px solid var(--linea); font-size: 14px; color: var(--fg-2); } .aire-linea b { font-weight: 500; }
+.tile { flex: none; width: 48px; text-align: center; padding: 5px 0 6px; border-radius: 10px; background: var(--sup); color: var(--fg-2); font-size: 13px; line-height: 1.15; } .tile b { display: block; font-size: 20px; font-weight: 600; color: var(--fg); }
+.tile.lv-warn b { color: var(--warn); } .tile.lv-crit b { color: var(--crit); }
+.sec h3.mes-t { display: flex; justify-content: space-between; color: var(--fg-2); border-bottom: 1px solid var(--linea); padding-bottom: 6px; } .mes-t span { color: var(--fg-3); }
+.principal h3 + .filas li, .principal h3 + .filas .cuando { font-size: 16px; color: var(--fg); }
+.deportes { list-style: none; margin: 6px 0 0; padding: 0; } .deportes li { display: grid; grid-template-columns: 1fr 96px 84px; gap: 14px; align-items: end; padding: 12px 0; border-top: 1px solid var(--linea); } .deportes li:first-child { border-top: 0; }
+.deportes .nom { font-weight: 600; } .deportes .nom::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--d); margin-right: 8px; } .deportes small { font-weight: 400; font-size: 13px; }
+.cols { display: flex; align-items: flex-end; gap: 6px; height: 38px; } .cols i { flex: 1; border-radius: 4px; background: var(--d); opacity: 0.4; } .cols .act { opacity: 1; }
+.deportes li > b { text-align: right; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; } .deportes li > b i { font-style: normal; font-size: 13px; font-weight: 400; color: var(--fg-2); margin-left: 3px; }
+.camino .medidor i { background: var(--d); }
+/* pestañas con cuántos hay: proyectos y fondos */
+.pestanas { display: flex; gap: 4px; padding: 4px; margin: 4px 0 8px; background: var(--sup); border-radius: 12px; }
+.pestanas button { flex: 1 1 auto; min-height: 44px; padding: 6px 8px; border: 0; border-radius: 9px; background: none; color: var(--fg-2); font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.pestanas span { margin-left: 5px; color: var(--fg-3); font-variant-numeric: tabular-nums; } .pestanas [aria-selected='true'] { background: var(--sup-2); color: var(--fg); } .pestanas [aria-selected='true'] span { color: var(--punto); }
+.chico { flex: none; min-height: 36px; padding: 6px 14px; border: 1px solid var(--sup-2); border-radius: 999px; background: none; color: var(--cian); font-size: 14px; font-weight: 500; cursor: pointer; }
+.cab-proy { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 18px; } .cab-proy .chico { color: var(--fg-2); }
+.compactas li { align-items: center; padding: 8px 0; border-top: 1px solid var(--linea); } .compactas li:first-child { border-top: 0; } .compactas small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .compactas .que { overflow: hidden; }
+.fondos li { align-items: flex-start; padding: 14px 0; border-top: 1px solid var(--linea); } .fondos li:first-child { border-top: 0; }
+.decidir { margin-top: 10px; padding: 16px; border-radius: 16px; background: var(--sup); } .decidir h3 { margin: 6px 0 0; font-size: 20px; font-weight: 600; color: var(--fg); } .decidir .pie { margin: 0; } .decidir > p { font-size: 15px; }
+.decidir dl { display: grid; grid-template-columns: 90px 1fr; gap: 8px 12px; margin: 14px 0; font-size: 15px; } .decidir dt { color: var(--fg-3); } .decidir dd { margin: 0; }
+.decidir .botones { display: flex; gap: 8px; } .decidir .btn { flex: 1; background: var(--sup-2); } .decidir .btn.primario { background: var(--cian); } .decidir .pasar { margin: 4px 0 -8px; text-align: center; }
+.btn.ancho { width: 100%; margin-top: 10px; }
+.lista-switch { max-height: 430px; overflow: auto; } .lista-switch h3 { margin: 14px 0 0; font-size: 14px; font-weight: 500; color: var(--fg-3); } .lista-switch li { align-items: center; padding: 7px 0; }
+.switch { flex: none; width: 46px; height: 28px; border: 0; border-radius: 14px; background: var(--sup-2); position: relative; cursor: pointer; } .switch::after { content: ''; position: absolute; left: 4px; top: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--fg-2); } .switch[aria-checked='true'] { background: var(--cian); } .switch[aria-checked='true']::after { left: 22px; background: var(--bg); }
+.sec.p-lila .camino .medidor:not(.alta) i:not(.exceso) { background: var(--d); }
+.dia-e.d { fill: var(--d); } .leyenda i[class*='d-'] { background: var(--d); }

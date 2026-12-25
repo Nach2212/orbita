@@ -24,3 +24,11 @@ test('día, plazos, semanas, mes y meses con datos vacíos o extraños', () => {
   a.equal(G.tiempo([], t), ''); sano(G.tiempo([{ dias: 0, texto: 'x' }, { dias: 400, texto: 'y' }], t));
   sano(G.semanas([{ desde: t, km: 0 }])); sano(G.mes([], t)); sano(G.meses([{ mes: 'dic', ingresos: 0, gastos: 0 }])); sano(G.ruta(50, 42)); a.equal(G.chispa([1], 0, 1), '');
 });
+test('plazos por mes: el más cercano abierto, los demás plegados y nada se pierde', () => {
+  const t = Date.parse('2026-12-25T12:00:00-03:00'), en = (n) => ({ dias: n, fecha: t + n * 864e5, texto: '<b>x' + n, detalle: 'd' }), s = G.porMes([14, 15, 16, 17, 18, 19, 60, 70, 380].map(en), t);
+  sano(s); a.ok(!s.includes('<b>x')); a.match(s, /Enero<span>6<\/span>/); a.match(s, /Más de enero <span>1</); a.equal((s.match(/<details/g) || []).length, 4); a.equal((s.match(/<li>/g) || []).length, 9);   // enero de otro año va aparte
+  sano(G.porMes([en(3)], t)); a.ok(!/<details/.test(G.porMes([en(3)], t)));
+});
+test('por deporte y camino al sprint: sin datos o con mucho, no se rompen', () => {
+  const t = Date.now(); [{}, { dias: [] }, { dias: [{ fecha: t, tipo: 'Ciclismo', grupo: 'cardio', km: 90, min: 1 }] }].forEach((p) => { sano(G.porDeporte(p, t)); sano(G.sprint(p)); }); a.match(G.sprint({}), /Todavía sin registro/);
+});

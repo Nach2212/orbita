@@ -50,6 +50,29 @@
     'Toca un punto para ver qué es.');
   }
 
+  // ---------- plazos por mes: el más cercano abierto, los que siguen plegados ----------
+  const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  function porMes(xs, ahora) {
+    const g = []; xs.forEach((x) => { const f = x.fecha || ahora + x.dias * DIA, t = new Date(f), id = t.getFullYear() + '-' + t.getMonth(), y = g.find((z) => z.id === id); if (y) y.xs.push({ ...x, f }); else g.push({ id, m: MESES[t.getMonth()], xs: [{ ...x, f }] }); });
+    const filas = (xs) => `<ul class="filas cortas">${xs.map((x) => `<li><span class="cuando ${U.urgencia(x.dias)}">${new Date(x.f).getDate()}</span><span class="que">${U.enlace(x.enlace, x.texto)}<small>${U.esc(x.detalle || '')}</small></span></li>`).join('')}</ul>`, may = (m) => m[0].toUpperCase() + m.slice(1);
+    const [y, ...resto] = g, TOPE = 5;
+    return `<h3 class="mes-t">${may(y.m)}<span>${y.xs.length}</span></h3>${filas(y.xs.slice(0, TOPE))}${y.xs.length > TOPE || resto.length ? `<div class="plegables meses">${y.xs.length > TOPE ? `<details data-plegable="mes-mas"><summary>Más de ${y.m} <span>${y.xs.length - TOPE}</span></summary>${filas(y.xs.slice(TOPE))}</details>` : ''}${resto.map((z) => `<details data-plegable="mes-${z.id}"><summary>${may(z.m)} <span>${z.xs.length}</span></summary>${filas(z.xs)}</details>`).join('')}</div>` : ''}`;
+  }
+
+  // ---------- un deporte por fila, cada uno con sus semanas ----------
+  function porDeporte(p, ahora) {
+    const n = 4, sem = Array.from({ length: n }, (_, i) => D.porDeporte(p, ahora, n - 1 - i));
+    return `<ul class="deportes">${sem[n - 1].deportes.map((x, j) => { const vs = sem.map((s) => s.deportes[j].km), max = Math.max(0.1, ...vs), [v, u] = D.distancia(x.clave, x.km), [a, ua] = D.distancia(x.clave, vs[n - 2]);
+      return `<li class="d-${x.clave}"><span class="nom">${x.nombre}<small>la pasada: ${a} ${ua}</small></span><span class="cols">${vs.map((y, i) => `<i class="${i === n - 1 ? 'act' : ''}" style="height:${y ? Math.max(4, y / max * 36) : 2}px"></i>`).join('')}</span><b>${v}<i>${u}</i></b></li>`; }).join('')}</ul>`;
+  }
+  // ---------- camino al sprint: tu más largo de cada deporte contra la carrera ----------
+  const SPRINT = { bici: 20, trote: 5, nado: 0.75 };
+  function sprint(p) {
+    const xs = p.dias || p.ultimos || [];
+    return `<ul class="grupos camino">${Object.keys(SPRINT).map((k) => { const m = Math.max(0, ...xs.filter((x) => D.claveDeporte(x) === k).map((x) => x.km || 0)), t = D.distancia(k, m).join(' '), r = D.distancia(k, SPRINT[k]).join(' ');
+      return `<li class="d-${k}"><b>${D.nombreDeporte(k)}</b><div class="medidor"><i style="width:${Math.min(100, m / SPRINT[k] * 100)}%"></i></div><p class="sub"><span>${m >= SPRINT[k] ? 'Ya la haces: ' + t : m ? 'Tu más largo: ' + t : 'Todavía sin registro'}</span><span>carrera: ${r}</span></p></li>`; }).join('')}</ul>`;
+  }
+
   // ---------- columnas: la última es la actual ----------
   function semanas(xs) {
     const s = xs.slice().reverse(), tope = Math.max(1, ...s.map((x) => x.km)), H = 96, paso = (W - 8) / s.length, ancho = Math.min(24, paso - 8), may = s.reduce((a, x, i) => (x.km > s[a].km ? i : a), 0);
@@ -124,11 +147,11 @@
       const f = new Date(lunes); f.setDate(f.getDate() + i);
       const n = D.diasHasta(f.getTime(), ahora), xs = entrenos.filter((e) => D.claveDia(e.fecha) === D.claveDia(f.getTime())), x = 4 + paso * (i % 7 + 0.5), y = 32 + Math.floor(i / 7) * 28;
       if (n > 0) continue;
-      const corrio = xs.some((e) => e.grupo === 'trote' || e.grupo === 'cerro');
+      const ks = [...new Set(xs.map(D.claveDeporte))];
       s += marca(`${n === 0 ? 'Hoy' : fechaCorta(f.getTime())}: ${xs.length ? xs.map((e) => D.nombreEntreno(e) + (e.km ? ' ' + km(e.km) + ' km' : '') + (e.min ? ' ' + e.min + ' min' : '')).join(', ') : 'sin entreno'}`,
-        `<rect class="toque" x="${n1(x - paso / 2)}" y="${y - 14}" width="${n1(paso)}" height="28"/><circle class="dia-e ${xs.length ? (corrio ? 'corrio' : 'otro') : ''}" cx="${n1(x)}" cy="${y}" r="${xs.length ? 8 : 3}"/>${n === 0 ? `<circle class="dia-hoy" cx="${n1(x)}" cy="${y}" r="12"/>` : ''}`);
+        `<rect class="toque" x="${n1(x - paso / 2)}" y="${y - 14}" width="${n1(paso)}" height="28"/>${ks.length ? ks.slice(0, 2).map((k, j) => `<circle class="dia-e d d-${k}" cx="${n1(x + (ks.length > 1 ? j * 9 - 4.5 : 0))}" cy="${y}" r="8"/>`).join('') : `<circle class="dia-e" cx="${n1(x)}" cy="${y}" r="3"/>`}${n === 0 ? `<circle class="dia-hoy" cx="${n1(x)}" cy="${y}" r="12"/>` : ''}`);
     }
-    return `<p class="leyenda"><span><i class="redondo corrio"></i>Trote</span><span><i class="redondo otro"></i>Otro entreno</span></p>` + caja(132, 'Tus últimas 4 semanas', s, 'Toca un día para ver el entreno.');
+    return `<p class="leyenda">${['bici', 'trote', 'nado', 'fuerza'].map((k) => `<span><i class="redondo d-${k}"></i>${D.nombreDeporte(k)}</span>`).join('')}</p>` + caja(132, 'Tus últimas 4 semanas', s, 'Toca un día para ver el entreno.');
   }
 
   // ---------- proyectos: la etapa sale de la columna Estado ----------
@@ -149,5 +172,5 @@
     return `<svg class="mini-g" viewBox="0 0 100 40" aria-hidden="true">${vals.map((v, i) => `<rect class="col crece-y ${i === vals.length - 1 ? 'actual' : ''}" x="${n1(paso * (i + 0.5) - a / 2)}" y="${n1(39 - Math.max(1.5, v / max * 35))}" width="${n1(a)}" height="${n1(Math.max(1.5, v / max * 35))}" rx="2"/>`).join('')}</svg>`;
   }
 
-  window.OrbitaGraficos = { dia, tiempo, semanas, sueno, meses, acumulado, medidor, barras, ruta, mes, etapas, chispa, columnitas, km };
+  window.OrbitaGraficos = { porMes, porDeporte, sprint, dia, tiempo, semanas, sueno, meses, acumulado, medidor, barras, ruta, mes, etapas, chispa, columnitas, km };
 })();

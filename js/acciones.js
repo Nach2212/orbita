@@ -17,9 +17,10 @@
     x.reintentar = () => { K.quitar(x.id); return hacer(accion, datos, listo, { ...op, pedido }); };
     app.repintar();
     try {
+      if (op.despues) await op.despues;                              // varios seguidos: de a uno, para no chocar en el candado
       const r = await API.accion(accion, datos, pedido);
       K.ok(x, r); app.repintar();
-      U.toast(r.detalle || listo, r.cambio ? { texto: 'Deshacer', hacer: () => deshacer(r.cambio) } : null);
+      if (!op.callado) U.toast(r.detalle || listo, r.cambio ? { texto: 'Deshacer', hacer: () => deshacer(r.cambio) } : null);
     } catch (e) {
       if (YA.includes(e.codigo)) { K.ok(x, { yaEstaba: true }); U.toast('Eso ya estaba guardado.'); }
       else {
@@ -101,13 +102,23 @@
   const proyecto = (p, grupo) => U.formulario({ titulo: p.nombre, nota: 'Cambia el Estado en tu planilla Manejo de fondos.', si: 'Guardar',
     campos: [{ id: 'estado', nombre: 'Estado', opciones: [['activo', 'Activo'], ['pausa', 'En pausa'], ['terminado', 'Terminado']], valor: { pausa: 'pausa', terminados: 'terminado' }[grupo] || 'activo' }],
     enviar: (x) => hacer('proyecto_estado', { nombre: p.nombre, estado: x.estado }, 'Proyecto actualizado') });
+  // Lo que cambió en la hoja de interruptores: se ve todo al tiro y se guarda de a uno.
+  function elegirProyectos(xs) {
+    if (xs.length === 1) return hacer('proyecto_estado', xs[0], xs[0].estado === 'activo' ? 'Ahora trabajas en ' + xs[0].nombre : xs[0].nombre + ' quedó en pausa');
+    let antes = null;
+    xs.forEach((x, i) => { antes = hacer('proyecto_estado', x, 'Listo, tus proyectos quedaron al día', { despues: antes, callado: i < xs.length - 1 }); });
+  }
+  const proyectoNuevo = (y = {}) => U.formulario({ titulo: 'Agregar un proyecto', nota: 'Queda en tu planilla Manejo de fondos, hoja Proyectos.', si: 'Agregar',
+    campos: [{ id: 'nombre', nombre: 'Nombre', valor: y.nombre }, { id: 'estado', nombre: '¿En qué está?', opciones: [['activo', 'Estoy trabajando en él'], ['pausa', 'En pausa'], ['idea', 'Es una idea']], valor: y.estado || 'activo' }, { id: 'disciplina', nombre: 'De qué se trata (opcional)', valor: y.disciplina },
+      { id: 'paso', nombre: 'Siguiente paso (opcional)', valor: y.paso, si: (x) => x.estado === 'activo' }, { id: 'fecha', nombre: 'Para cuándo (opcional)', tipo: 'date', valor: y.fecha, si: (x) => x.estado === 'activo' && !!x.paso }],
+    validar: (x) => (x.nombre ? '' : 'Escribe el nombre.'), enviar: (x) => hacer('proyecto_nuevo', x, 'Proyecto agregado', { abrir: proyectoNuevo }) });
   const diaDe = (ms) => (ms ? D.claveDia(ms) : '');
   const paso = (p, y) => { const a = y || { paso: p.paso ? p.paso.texto : '', fecha: p.paso ? diaDe(p.paso.fecha) : '' };
     U.formulario({ titulo: p.nombre, si: 'Guardar', campos: [{ id: 'paso', nombre: 'Siguiente paso', valor: a.paso }, { id: 'fecha', nombre: 'Para cuándo (opcional)', tipo: 'date', valor: a.fecha }],
       validar: (x) => (x.paso ? '' : 'Escribe cuál es el siguiente paso.'), enviar: (x) => hacer('proyecto_paso', { nombre: p.nombre, ...x }, 'Paso guardado', { abrir: (z) => paso(p, z) }) }); };
   const pasoHecho = (p, y = {}) => U.formulario({ titulo: '¡Bien! ¿Qué sigue?', nota: 'Hiciste: ' + p.paso.texto, si: 'Guardar', campos: [{ id: 'paso', nombre: 'Siguiente paso (puedes dejarlo vacío)', valor: y.paso }, { id: 'fecha', nombre: 'Para cuándo (opcional)', tipo: 'date', valor: y.fecha, si: (x) => !!x.paso }],
     enviar: (x) => hacer('proyecto_paso', { nombre: p.nombre, paso: x.paso, fecha: x.paso ? x.fecha : '', hecho: true }, 'Paso hecho', { abrir: (z) => pasoHecho(p, z) }) });
-  const fondo = (f, estado) => hacer('fondo_estado', { organismo: f.organismo, linea: f.linea || '', estado }, { postular: 'Vas a postular', no: 'Fuera de tu lista', decidir: 'Volvió a la lista' }[estado]);
+  const fondo = (f, estado) => hacer('fondo_estado', { organismo: f.organismo, linea: f.linea || '', estado }, { postular: 'Vas a postular', no: 'Fuera de tu lista', decidir: 'Volvió a la lista', enviado: 'Enviado. Ahora a esperar' }[estado]);
 
   // ---------- entrenos ----------
   const numeros = (a, b) => [['', '–']].concat(Array.from({ length: b - a + 1 }, (_, i) => [String(a + i), String(a + i)]));
@@ -132,5 +143,5 @@
     app.guardado();
   }
 
-  window.OrbitaAcciones = { revisarDatos, alCambiar(x) { app = x; }, tocar, deshacer, tocarFalla, pideParte, revisar, anotar, saldos, cobroNuevo, proyecto, paso, pasoHecho, fondo, completarEntreno, entrenoHecho };
+  window.OrbitaAcciones = { revisarDatos, alCambiar(x) { app = x; }, tocar, deshacer, tocarFalla, pideParte, revisar, anotar, saldos, cobroNuevo, proyecto, elegirProyectos, proyectoNuevo, paso, pasoHecho, fondo, completarEntreno, entrenoHecho };
 })();

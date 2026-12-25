@@ -57,3 +57,21 @@ test('saldos: manda la respuesta más nueva del cerebro, también al deshacer; s
   K.deshacer(x); a.equal(ver().cuentas[0].saldo, 70); K.deshecho(x, { saldo: { cuentas: { Ocio: 80 }, ultimo: null } }, 5); a.equal(ver().cuentas[0].saldo, 80); a.equal(ver().ultimoSaldo, null);
   const z = K.crear('cuentas_saldo', { saldos: { Ocio: 500 } }, [], 6); a.equal(ver().cuentas[0].saldo, 500); K.ok(z, {}, 7); a.equal(ver().cuentas[0].saldo, 500);
 });
+
+// ---------- 4.0: elegir en qué trabajo, agregar un proyecto y fondos enviados ----------
+const D = require('../js/datos.js');
+test('activar una idea la pasa a los activos al tiro, y vuelve si falla', () => {
+  const d = { proyectos: { ok: true, enCurso: [], pausa: [], terminados: [], ideas: [{ nombre: 'I', estado: 'Idea', paso: null }] } }, y = { nombre: 'I', estado: 'activo' }, K = C.crearLista(), x = K.crear('proyecto_estado', y, C.antesDe(d, 'proyecto_estado', y));
+  const g = () => D.separarProyectos(K.aplicar(d).proyectos); a.deepEqual([g().activos.length, g().ideas.length], [1, 0]); K.falla(x, 'no'); a.deepEqual([g().activos.length, g().ideas.length], [0, 1]);
+});
+test('agregar un proyecto: se ve al tiro donde toca, no se repite cuando llega y se puede deshacer', () => {
+  const vacio = () => ({ proyectos: { ok: true, enCurso: [], pausa: [], terminados: [], ideas: [] } }), K = C.crearLista(), x = K.crear('proyecto_nuevo', { nombre: 'N', estado: 'activo', paso: 'uno', fecha: '2027-01-05' }, null, 1);
+  let g = D.separarProyectos(K.aplicar(vacio()).proyectos); a.equal(g.activos[0].paso.texto, 'uno'); a.ok(g.activos[0]._guardando);
+  K.ok(x, { cambio: 'z' }, 2); const llego = vacio(); llego.proyectos.enCurso.push({ nombre: 'N', estado: 'Producción', paso: null }); a.equal(K.aplicar(llego).proyectos.enCurso.length, 1);
+  K.llego(llego, 3, 4); K.deshacer(K.buscarCambio('z')); a.equal(K.aplicar(llego).proyectos.enCurso.length, 0);
+  const e = C.crearLista(); e.crear('proyecto_nuevo', { nombre: 'N', estado: 'idea', paso: 'no va' }, null, 1); g = D.separarProyectos(e.aplicar(vacio()).proyectos); a.equal(g.ideas[0].paso, null);
+});
+test('ya lo envié: pasa a Enviados y vuelve a Voy al deshacer', () => {
+  const f = { organismo: 'F', linea: 'L', elegido: true, fecha: 9e12 }, d = { proyectos: { ok: true, fondosTodos: [f], fondosFuera: [], fondosEnviados: [] } }, y = { organismo: 'F', linea: 'L', estado: 'enviado' }, K = C.crearLista(), x = K.crear('fondo_estado', y, C.antesDe(d, 'fondo_estado', y), 1);
+  const p = () => K.aplicar(d).proyectos; a.deepEqual([p().fondosTodos.length, p().fondosEnviados.length], [0, 1]); K.ok(x, { cambio: 'z' }, 2); const nuevo = K.aplicar(d); K.llego(nuevo, 3, 4); K.deshacer(K.buscarCambio('z')); const v = K.aplicar(nuevo).proyectos; a.equal(v.fondosEnviados.length, 0); a.ok(v.fondosTodos[0].elegido);
+});

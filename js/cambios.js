@@ -55,14 +55,15 @@
 
   // ---------- proyectos y fondos ----------
   const proyecto = (d, nombre) => { const p = d.proyectos || {}; return ['enCurso', 'pausa', 'terminados', 'ideas'].reduce((r, g) => r || buscar(p[g], 'nombre', nombre), null); };
-  const ESTADO = { activo: 'Producción', pausa: 'Pausa', terminado: 'Terminado' };
+  const ESTADO = { activo: 'Producción', pausa: 'Pausa', terminado: 'Terminado', idea: 'Idea' };
+  const LISTA = { activo: 'enCurso', pausa: 'pausa', idea: 'ideas' };
   const mismoFondo = (a, b) => plano(a.organismo) === plano(b.organismo) && plano(a.linea) === plano(b.linea);
-  const fondoEn = (d, f) => { const p = d.proyectos || {}, t = (p.fondosTodos || []).find((x) => mismoFondo(x, f)); return t ? (t.elegido ? 'postular' : 'decidir') : (p.fondosFuera || []).some((x) => mismoFondo(x, f)) ? 'no' : null; };
+  const fondoEn = (d, f) => { const p = d.proyectos || {}, t = (p.fondosTodos || []).find((x) => mismoFondo(x, f)); return t ? (t.elegido ? 'postular' : 'decidir') : (p.fondosFuera || []).some((x) => mismoFondo(x, f)) ? 'no' : (p.fondosEnviados || []).some((x) => mismoFondo(x, f)) ? 'enviado' : null; };
   function moverFondo(d, antes, estado) {
     const p = d.proyectos; if (!p || !p.fondosTodos || !antes) return;
-    p.fondosTodos = p.fondosTodos.filter((x) => !mismoFondo(x, antes)); p.fondosFuera = (p.fondosFuera || []).filter((x) => !mismoFondo(x, antes));
+    p.fondosTodos = p.fondosTodos.filter((x) => !mismoFondo(x, antes)); p.fondosFuera = (p.fondosFuera || []).filter((x) => !mismoFondo(x, antes)); if (p.fondosEnviados) p.fondosEnviados = p.fondosEnviados.filter((x) => !mismoFondo(x, antes));
     const f = Object.assign(copia(antes), { elegido: estado === 'postular' });
-    if (estado === 'no') p.fondosFuera.unshift(f); else { p.fondosTodos.push(f); p.fondosTodos.sort((a, b) => (a.fecha || 9e15) - (b.fecha || 9e15)); }
+    if (estado === 'no') p.fondosFuera.unshift(f); else if (estado === 'enviado') { f.estado = 'Esperando resultados'; (p.fondosEnviados = p.fondosEnviados || []).unshift(f); } else { p.fondosTodos.push(f); p.fondosTodos.sort((a, b) => (a.fecha || 9e15) - (b.fecha || 9e15)); }
   }
   const paso = (y) => (y.paso ? { texto: y.paso, fecha: y.fecha ? Date.parse(y.fecha + 'T00:00:00') : null, origen: 'tuyo' } : null);
 
@@ -84,9 +85,12 @@
     cobro_pagado: { pieza: (d, x) => buscar((d.cobros || {}).pendientes, 'id', x.datos.id), poner: (d, x) => quitarCobro(d, x.datos.id), sacar: (d, x) => ponerCobro(d, x.antes), listo: (d, x) => !buscar((d.cobros || {}).pendientes, 'id', x.datos.id) },
     proyecto_estado: { alTiro: true, pieza: (d, x) => proyecto(d, x.datos.nombre), poner: (d, x) => { const p = proyecto(d, x.datos.nombre); if (p) p.estado = ESTADO[x.datos.estado]; },
       sacar: (d, x) => { const p = proyecto(d, x.datos.nombre); if (p) p.estado = x.antes.estado; }, listo: (d, x) => { const p = proyecto(d, x.datos.nombre); return !p || D.grupoProyecto(p.estado) === D.grupoProyecto(ESTADO[x.datos.estado]); } },
+    proyecto_nuevo: { nueva: (d, x) => { TIPOS.proyecto_nuevo.poner(d, x); return proyecto(d, x.datos.nombre); },
+      poner: (d, x) => { const p = d.proyectos, y = x.datos; if (!p || !p.ok || proyecto(d, y.nombre)) return; const k = LISTA[y.estado] || 'enCurso'; (p[k] = p[k] || []).push({ nombre: y.nombre, estado: ESTADO[y.estado], disciplina: y.disciplina || '', paso: y.estado === 'activo' ? paso(y) : null }); },
+      sacar: (d, x) => { const p = d.proyectos || {}; ['enCurso', 'pausa', 'ideas'].forEach((k) => { if (p[k]) p[k] = p[k].filter((y) => y.nombre !== x.datos.nombre); }); }, listo: (d, x) => !!proyecto(d, x.datos.nombre) },
     proyecto_paso: { alTiro: true, pieza: (d, x) => proyecto(d, x.datos.nombre), poner: (d, x) => { const p = proyecto(d, x.datos.nombre); if (p) p.paso = paso(x.datos); },
       sacar: (d, x) => { const p = proyecto(d, x.datos.nombre); if (p) p.paso = copia(x.antes.paso); }, listo: (d, x) => { const p = proyecto(d, x.datos.nombre); return !p || plano(p.paso && p.paso.origen === 'tuyo' ? p.paso.texto : '') === plano(x.datos.paso); } },
-    fondo_estado: { alTiro: true, pieza: (d, x) => { const p = d.proyectos || {}; return (p.fondosTodos || []).concat(p.fondosFuera || []).find((f) => mismoFondo(f, x.datos)); }, poner: (d, x) => moverFondo(d, x.antes, x.datos.estado),
+    fondo_estado: { alTiro: true, pieza: (d, x) => { const p = d.proyectos || {}; return (p.fondosTodos || []).concat(p.fondosFuera || [], p.fondosEnviados || []).find((f) => mismoFondo(f, x.datos)); }, poner: (d, x) => moverFondo(d, x.antes, x.datos.estado),
       sacar: (d, x) => moverFondo(d, x.antes, x.antes.elegido ? 'postular' : x.antes._fuera ? 'no' : 'decidir'), listo: (d, x) => fondoEn(d, x.datos) === x.datos.estado },
     cuentas_saldo: { alTiro: true, pieza: (d) => d.finanzas, poner: (d, x) => ((d.finanzas || {}).cuentas || []).forEach((c) => { if (c.nombre in x.datos.saldos) { c.saldo = Number(x.datos.saldos[c.nombre]); c.fecha = x.creado; } }),
       sacar: (d, x) => ((d.finanzas || {}).cuentas || []).forEach((c) => { const a = buscar(x.antes, 'nombre', c.nombre); if (a) Object.assign(c, a); }),

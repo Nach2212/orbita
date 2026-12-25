@@ -161,3 +161,23 @@ test('completar: bici y natación por separado, con lo del reloj elegido', () =>
   assert.deepEqual(D.tipoElegido({ tipo: 'Otro (0)' }, 'nado', ''), { grupo: 'cardio', deporte: 'nado', notas: 'Nado.' });
   assert.deepEqual(D.tipoElegido({ tipo: 'Otro (0)' }, 'fuerza', 'x'), { grupo: 'fuerza', notas: 'x' }); assert.equal(D.deporteDe('Natación / Ciclismo'), '');
 });
+
+// ---------- 4.0: tres deportes por separado y el entreno cambiado ----------
+{
+  const T = (s) => Date.parse(s + ':00-03:00'), ahora = T('2026-12-25T18:00'), e = (dia, deporte, estado) => ({ inicio: T(dia + 'T21:00'), titulo: deporte, deporte, min: 35, estado }), h = (dia, tipo, grupo, km, min = 20) => ({ fecha: T(dia + 'T16:00'), tipo, grupo, km, min });
+  const semana = (dias, entrenos) => D.semanaEntreno({ ok: true, dias, semana: { desde: T('2026-12-21T00:00'), total: entrenos.length, hechos: entrenos.filter((x) => x.estado === 'hecho').length, extra: 0, entrenos } }, ahora);
+  test('bici, trote y natación van aparte, y fuerza se cuenta sin km', () => {
+    const p = { dias: [h('2026-12-25', 'Ciclismo', 'cardio', 5.3), h('2026-12-25', 'Ciclismo', 'cardio', 4.7), h('2026-12-23', 'Natación (piscina)', 'cardio', 0.5), h('2026-12-22', 'Calistenia', 'fuerza', 0), h('2026-12-18', 'Running', 'trote', 13)] }, s = D.porDeporte(p, ahora);
+    assert.deepEqual(s.deportes.map((x) => [x.nombre, x.km, x.veces]), [['Bici', 10, 2], ['Trote', 0, 0], ['Natación', 0.5, 1]]); assert.deepEqual(s.otros.map((x) => [x.nombre, x.veces]), [['Calistenia', 1]]); assert.equal(D.porDeporte(p, ahora, 1).deportes[1].km, 13);
+    assert.deepEqual([D.distancia('nado', 0.5), D.distancia('nado', 1.5), D.distancia('bici', 10)], [['500', 'm'], ['1,5', 'km'], ['10', 'km']]);
+  });
+  test('"Bici en vez de calistenia": junta las dos salidas, cuenta en la semana y no queda como extra', () => {
+    const s = semana([h('2026-12-25', 'Ciclismo', 'cardio', 5.3), h('2026-12-25', 'Ciclismo', 'cardio', 4.7)], [e('2026-12-23', 'fuerza', 'falta'), e('2026-12-25', 'fuerza', 'hecho')]), c = s.entrenos[1].cambio;
+    assert.deepEqual([c.nombre, c.por, c.km, c.veces], ['Bici', 'calistenia', 10, 2]); assert.equal(s.extra, 0); assert.equal(s.entrenos[0].cambio, undefined);
+  });
+  test('lo que tocaba no es un cambio, y lo de más sí es extra', () => {
+    const s = semana([h('2026-12-25', 'Calistenia', 'fuerza', 0), h('2026-12-25', 'Ciclismo', 'cardio', 5)], [e('2026-12-25', 'fuerza', 'hecho')]); assert.equal(s.entrenos[0].cambio, undefined); assert.equal(s.extra, 1);
+    assert.equal(semana([], [e('2026-12-25', 'fuerza', 'hecho')]).entrenos[0].cambio, undefined);
+  });
+  test('título corto: sin paréntesis, sin ✅ y sin el emoji roto', () => { assert.equal(D.tituloCorto('✅ \uFFFD Calistenia en Casa (Esquema 5 Bloques: Lunes / Miércoles / Viernes) (4.7 km)'), 'Calistenia en Casa'); assert.equal(D.tituloCorto('(solo esto)'), '(solo esto)'); });
+}

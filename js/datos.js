@@ -43,7 +43,7 @@
     [].concat(p.enCurso || [], p.pausa || [], p.terminados || [], p.ideas || []).forEach((x) => {
       if (vistos.has(x)) return;
       vistos.add(x);
-      g[(p.ideas || []).includes(x) ? 'ideas' : grupoProyecto(x.estado)].push(x);
+      g[!x.estado && (p.ideas || []).includes(x) ? 'ideas' : grupoProyecto(x.estado)].push(x);
     });
     const orden = (x) => { const d = x.paso ? diasDe(x.paso, ahora) : null; return d != null ? d : x.paso ? 1e6 : 1e7; };
     g.activos.sort((a, b) => orden(a) - orden(b));
@@ -139,8 +139,39 @@
     const entrenos = (esta.entrenos || []).map((x) => { const n = diasHasta(x.inicio, ahora); return { ...x, estado: x.estado === 'hecho' ? 'hecho' : n < 0 ? 'falta' : n === 0 ? 'hoy' : 'viene' }; });
     const proxima = de(lunes + 7) || null, fin = (x) => x.inicio + (x.min || 0) * 60e3;
     const siguiente = entrenos.concat((proxima && proxima.entrenos) || []).find((x) => x.estado !== 'hecho' && x.estado !== 'falta' && fin(x) > ahora) || null;
-    return { total: esta.total, hechos: esta.hechos, extra: esta.extra || 0, entrenos, proxima: proxima ? proxima.total : null, siguiente, listoHoy: entrenos.some((x) => x.estado === 'hecho' && diasHasta(x.inicio, ahora) === 0) };
+    const extra = conCambios(entrenos, p, ahora);
+    return { total: esta.total, hechos: esta.hechos, extra, entrenos, proxima: proxima ? proxima.total : null, siguiente, listoHoy: entrenos.some((x) => x.estado === 'hecho' && diasHasta(x.inicio, ahora) === 0) };
   }
+  // ---------- los tres deportes del triatlón, cada uno con su nombre y su color ----------
+  const DEPORTE = { bici: 'Bici', trote: 'Trote', nado: 'Natación' }, OTRO = { fuerza: 'Calistenia', movilidad: 'Movilidad', cardio: 'Cardio' };
+  const claveDeporte = (x) => (x.grupo === 'cardio' ? deporteDe(x.tipo) || 'cardio' : x.grupo === 'cerro' ? 'trote' : x.grupo);
+  const nombreDeporte = (k) => DEPORTE[k] || OTRO[k] || 'Ejercicio';
+  const inicioSemana = (ahora) => numeroDia(ahora) - (new Date(claveDia(ahora) + 'T12:00:00Z').getUTCDay() + 6) % 7;
+  // Lo hecho en una semana (0 = esta, 1 = la pasada), por deporte. Fuerza y movilidad solo se cuentan.
+  function porDeporte(p, ahora = Date.now(), atras = 0) {
+    const lunes = inicioSemana(ahora) - 7 * atras, xs = ((p && (p.dias || p.ultimos)) || []).filter((x) => { const n = numeroDia(x.fecha); return n >= lunes && n < lunes + 7; });
+    const de = (k) => { const ys = xs.filter((x) => claveDeporte(x) === k); return { clave: k, nombre: nombreDeporte(k), veces: ys.length, km: Math.round(ys.reduce((a, x) => a + (x.km || 0), 0) * 100) / 100, min: ys.reduce((a, x) => a + (x.min || 0), 0) }; };
+    return { deportes: Object.keys(DEPORTE).map(de), otros: Object.keys(OTRO).map(de).filter((x) => x.veces), xs };
+  }
+  // En el agua se cuenta en metros hasta el kilómetro.
+  const distancia = (k, km) => (k === 'nado' && km < 1 ? [String(Math.round(km * 1000)), 'm'] : [String(Math.round(km * 10) / 10).replace('.', ','), 'km']);
+  // "Calistenia en Casa (Esquema 5 Bloques: …) (4.7 km)" → "Calistenia en Casa"
+  const tituloCorto = (t) => String(t || '').replace(/[\uFFFD\u2705]/g, '').replace(/\s*\([^()]*\)/g, '').trim() || String(t || '');
+
+  // Hizo otro deporte el mismo día: "Bici en vez de calistenia". Cuenta en la semana y no queda como falta.
+  function conCambios(entrenos, p, ahora) {
+    const libres = porDeporte(p, ahora).xs.map((x) => ({ x, dia: numeroDia(x.fecha), k: claveDeporte(x) })), quitar = (f) => { const i = libres.findIndex(f); return i < 0 ? null : libres.splice(i, 1)[0]; };
+    const de = (e) => (e.deporte === 'cerro' ? 'trote' : e.deporte), hechos = entrenos.filter((e) => e.estado === 'hecho');
+    const sinPareja = hechos.filter((e) => !quitar((l) => l.dia === numeroDia(e.inicio) && l.k === de(e)));
+    sinPareja.forEach((e) => {
+      const n = numeroDia(e.inicio), otro = libres.find((l) => l.dia === n);
+      if (!otro) { quitar((l) => l.k === de(e)); return; }
+      const suyos = libres.filter((l) => l.dia === n && l.k === otro.k); suyos.forEach((l) => libres.splice(libres.indexOf(l), 1));
+      e.cambio = { clave: otro.k, nombre: nombreDeporte(otro.k), por: nombreDeporte(de(e)).toLowerCase(), km: suyos.reduce((a, l) => a + (l.x.km || 0), 0), min: suyos.reduce((a, l) => a + (l.x.min || 0), 0), veces: suyos.length };
+    });
+    return libres.length;
+  }
+
   // "Anotar que lo hice" sale 3 horas después de terminado: antes, lo más probable es que todavía llegue solo del reloj.
   const puedeAnotarse = (x, ahora = Date.now()) => x.estado !== 'hecho' && x.inicio + (x.min || 0) * 60e3 + 3 * 3600e3 < ahora;
   const TIPO = { trote: 'Running', bici: 'Ciclismo', nado: 'Natación', fuerza: 'Calistenia', movilidad: 'Movilidad', cerro: 'Trail', cardio: 'Cardio' };
@@ -240,7 +271,7 @@
     return { cosas, sinLeer: otras.filter((x) => x.estado === 'sin leer').map((x) => x.que), completa: !!r, revisado: (r && r.revisado) || null, enlaces: (r && r.enlaces) || {} };
   }
 
-  const api = { deporteDe, tiposDe, tipoElegido, porRevisar, semanaEntreno, puedeAnotarse, tipoDe, diaCorto, ultimoSaldo, division, claveDia, fechaCorta, textoPaso, fondos, cuentas, diasHasta, diasDe, textoDias, grupoProyecto, separarProyectos, plazos, plazosCercanos, proximos, pasosPasados, esEntreno, agenda, prioridades, nombreEntreno, ritmo, signoMovimiento };
+  const api = { porDeporte, claveDeporte, nombreDeporte, distancia, tituloCorto, deporteDe, tiposDe, tipoElegido, porRevisar, semanaEntreno, puedeAnotarse, tipoDe, diaCorto, ultimoSaldo, division, claveDia, fechaCorta, textoPaso, fondos, cuentas, diasHasta, diasDe, textoDias, grupoProyecto, separarProyectos, plazos, plazosCercanos, proximos, pasosPasados, esEntreno, agenda, prioridades, nombreEntreno, ritmo, signoMovimiento };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.OrbitaDatos = api;
 })(typeof window !== 'undefined' ? window : globalThis);
