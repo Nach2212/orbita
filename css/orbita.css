@@ -133,6 +133,7 @@ small { display: block; font-size: 14px; color: var(--fg-2); }
 .partes .cab::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--c, var(--fg-3)); }
 .partes .pct { color: var(--fg-2); font-variant-numeric: tabular-nums; } .partes .cab .monto { margin-left: auto; font-weight: 600; }
 .partes .sub { padding-left: 20px; } .sec.p-lila .partes .medidor:not(.alta) i:not(.exceso) { background: var(--c); }
+.semana .cuando { width: 60px; white-space: nowrap; }
 .ultimo-saldo { margin: 10px 0 0; padding: 10px 0 4px; border-top: 1px solid var(--linea); } .ultimo-saldo p { margin: 0; font-size: 15px; }
 .monto { font-weight: 500; font-variant-numeric: tabular-nums; }
 .plegables details { border-top: 1px solid var(--linea); }

@@ -110,3 +110,18 @@ test('fondos: a la vista los elegidos y los 3 que cierran antes, el resto en Ver
   const h = Date.now(), f = (n, elegido) => ({ organismo: 'F' + n, fecha: h + n * 864e5, elegido });
   const r = D.fondos({ fondosTodos: [f(50, true), f(9), f(3), f(30), f(20), f(5)] }, h); assert.deepEqual([r.elegidos, r.cerca, r.resto].map((xs) => xs.map((x) => x.organismo)), [['F50'], ['F3', 'F5', 'F9'], ['F20', 'F30']]);
 });
+
+// ---------- 3.7: la semana sale de Google Calendar ----------
+const L4 = Date.parse('2027-01-04T00:00:00-03:00'), agendado = (dia, h, estado, min = 30) => ({ inicio: L4 + dia * 864e5 + h * 3600e3, titulo: 'E' + dia, deporte: 'trote', min, estado });
+test('semana de entreno: tres estados con la hora de ahora, lo siguiente y la próxima', () => {
+  const p = { semana: { desde: L4, total: 3, hechos: 1, extra: 0, entrenos: [agendado(0, 9, 'hecho'), agendado(1, 21, 'viene'), agendado(3, 21, 'viene')] }, proxima_semana: { desde: L4 + 7 * 864e5, total: 6, hechos: 0, entrenos: [agendado(7, 9, 'viene')] } };
+  let s = D.semanaEntreno(p, L4 + 2 * 864e5 + 10 * 3600e3); assert.deepEqual(s.entrenos.map((x) => x.estado), ['hecho', 'falta', 'viene']); assert.equal(s.siguiente.titulo, 'E3'); assert.equal(s.proxima, 6);
+  s = D.semanaEntreno(p, L4 + 6 * 864e5 + 23 * 3600e3); assert.equal(s.siguiente.titulo, 'E7');       // domingo en la noche: ya viene el lunes
+  s = D.semanaEntreno(p, L4 + 8 * 864e5); assert.equal(s.total, 6); assert.equal(s.proxima, null);     // datos guardados de la semana pasada
+  assert.equal(D.semanaEntreno(p, L4 + 20 * 864e5), null); assert.equal(D.semanaEntreno({}, L4), null);
+  assert.equal(D.puedeAnotarse(agendado(1, 21, 'falta'), L4 + 864e5 + 23 * 3600e3), false); assert.equal(D.puedeAnotarse(agendado(1, 21, 'falta'), L4 + 2 * 864e5 + 3600e3), true); assert.equal(D.diaCorto(L4 + 9 * 3600e3), 'lun 4');
+});
+test('entrenos: movilidad, yoga y duatlón cuentan; el nado y la bici tienen su nombre', () => {
+  ['Movilidad y hombros en casa', 'Yoga', 'Duatlón', 'HIIT 20 min', 'Elongación'].forEach((t) => assert.ok(D.esEntreno({ titulo: t }), t)); ['Movilidad sustentable: clase', 'Movilidad académica'].forEach((t) => assert.ok(!D.esEntreno({ titulo: t }), t));
+  assert.deepEqual(['Ciclismo', 'Natación (piscina)', 'Natación / Ciclismo', 'Elíptica'].map((tipo) => D.nombreEntreno({ grupo: 'cardio', tipo })), ['Bici', 'Nado', 'Nado o bici', 'Elíptica']);
+});

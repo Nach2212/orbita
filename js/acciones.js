@@ -111,6 +111,11 @@
 
   // ---------- entrenos ----------
   const numeros = (a, b) => [['', '–']].concat(Array.from({ length: b - a + 1 }, (_, i) => [String(a + i), String(a + i)]));
+  // Lo hizo y el reloj no lo registró. Se anota con la hora agendada, así no se repite si se toca dos veces.
+  const entrenoHecho = (e, y = {}) => U.formulario({ titulo: '¿Lo hiciste?', nota: `${e.titulo}, ${D.diaCorto(e.inicio)}. El reloj no lo registró.`, si: 'Sí, anotarlo',
+    campos: [{ id: 'min', nombre: 'Cuántos minutos', numero: true, valor: y.min || e.min || '' }].concat(/^(trote|bici|cerro)$/.test(e.deporte) ? [{ id: 'km', nombre: 'Kilómetros (opcional)', valor: y.km }] : []),
+    validar: (x) => (Number(x.min) >= 5 && Number(x.min) <= 600 ? '' : 'Escribe los minutos, 5 o más.'),
+    enviar: (x) => hacer('entreno_nuevo', { huella: 'app|' + e.inicio, inicio: new Date(e.inicio).toISOString(), tipo: D.tipoDe(e), min: Number(x.min), km: Number(String(x.km || 0).replace(',', '.')) || 0 }, 'Anotado. Abajo puedes decir cómo te sentiste', { abrir: (z) => entrenoHecho(e, z) }) });
   function completarEntreno(e, zonas) {
     if (!e) return;
     const grupos = [['trote', 'Trote'], ['fuerza', 'Calistenia o fuerza'], ['cerro', 'Cerro'], ['movilidad', 'Movilidad'], ['cardio', 'Natación o bici']], sabe = grupos.some((g) => g[0] === e.grupo);
@@ -121,5 +126,5 @@
       enviar: (x) => hacer('entreno_completar', { ...x, huella: e.huella }, 'Entreno registrado') });
   }
 
-  window.OrbitaAcciones = { alCambiar(x) { app = x; }, tocar, deshacer, tocarFalla, pideParte, revisar, anotar, saldos, cobroNuevo, proyecto, paso, pasoHecho, fondo, completarEntreno };
+  window.OrbitaAcciones = { alCambiar(x) { app = x; }, tocar, deshacer, tocarFalla, pideParte, revisar, anotar, saldos, cobroNuevo, proyecto, paso, pasoHecho, fondo, completarEntreno, entrenoHecho };
 })();

@@ -66,6 +66,7 @@
   }
   const paso = (y) => (y.paso ? { texto: y.paso, fecha: y.fecha ? Date.parse(y.fecha + 'T00:00:00') : null, origen: 'tuyo' } : null);
 
+  const GRUPO = { bici: 'cardio', nado: 'cardio' };
   // Por acción: pieza (qué fila marcar mientras se guarda), poner (el resultado), sacar (volver atrás algo que ya estaba en los datos),
   // listo (¿los datos nuevos ya lo traen?).
   const TIPOS = {
@@ -91,6 +92,12 @@
       sacar: (d, x) => ((d.finanzas || {}).cuentas || []).forEach((c) => { const a = buscar(x.antes, 'nombre', c.nombre); if (a) Object.assign(c, a); }),
       listo: (d, x) => ((d.finanzas || {}).cuentas || []).every((c) => !(c.nombre in x.datos.saldos) || c.saldo === Number(x.datos.saldos[c.nombre])) },
     saldo_repartir: { pieza: (d) => (d.finanzas || {}).ultimoSaldo, poner() {} },
+    // un entreno que el reloj no registró: queda hecho en la semana y aparece abajo para anotar cómo se sintió
+    entreno_nuevo: { pieza: (d, x) => (((d.deporte || {}).semana || {}).entrenos || []).find((e) => e.inicio === Date.parse(x.datos.inicio)),
+      poner: (d, x) => { const p = d.deporte, s = p && p.semana, e = TIPOS.entreno_nuevo.pieza(d, x); if (!e || buscar(p.ultimos, 'huella', x.datos.huella)) return;
+        if (e.estado !== 'hecho') { e.estado = 'hecho'; s.hechos++; }
+        (p.ultimos = p.ultimos || []).unshift({ huella: x.datos.huella, fecha: e.inicio, tipo: x.datos.tipo, grupo: GRUPO[e.deporte] || e.deporte, km: Number(x.datos.km) || 0, min: Number(x.datos.min) || 0, falta: true }); },
+      listo: (d, x) => !!buscar((d.deporte || {}).ultimos, 'huella', x.datos.huella) },
     entreno_completar: { pieza: (d, x) => buscar((d.deporte || {}).ultimos, 'huella', x.datos.huella), poner: (d, x) => { const e = buscar((d.deporte || {}).ultimos, 'huella', x.datos.huella); if (e) Object.assign(e, { falta: false, rpe: Number(x.datos.rpe), dolor: Number(x.datos.dolor), zona: x.datos.zona }); },
       listo: (d, x) => { const e = buscar((d.deporte || {}).ultimos, 'huella', x.datos.huella); return !e || !e.falta; } },
   };

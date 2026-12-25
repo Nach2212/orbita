@@ -135,8 +135,8 @@ class WidgetAtardecer : AppWidgetProvider() {
 }
 
 // ============================================================
-// Marte: la semana de entreno, lunes a domingo, siete lunas. Un toque marca o desmarca un día.
-// Los días con entreno que ya llegó del reloj quedan marcados solos.
+// Marte: la semana de entreno, lunes a domingo, siete lunas. Muestra lo mismo que la app: lo que agendaste en Google Calendar
+// y lo que ya hiciste. Un toque abre Ejercicio, para anotarlo en un solo lugar.
 // ============================================================
 class WidgetMarte : AppWidgetProvider() {
 
@@ -145,6 +145,10 @@ class WidgetMarte : AppWidgetProvider() {
 
     /** Meta de entrenos por semana y carrera (vacía si no hay). */
     data class Metas(val semana: Int, val carrera: String)
+
+    /** Un día de la semana: con entreno hecho, con entreno agendado o libre. */
+    enum class Dia { HECHO, PLAN, LIBRE }
+    data class Semana(val hechos: Int, val total: Int, val extra: Int, val dias: List<Dia>) { val libre get() = total == 0 }
 
     companion object {
         /** Si el cerebro todavía no manda la meta (Z_Metas.gs sin publicar o sin red la primera vez). */
@@ -159,79 +163,79 @@ class WidgetMarte : AppWidgetProvider() {
         fun metas(resumen: String): Metas {
             val m = runCatching { JSONObject(resumen).optJSONObject("deporte")?.optJSONObject("metas") }.getOrNull()
             val n = m?.optInt("entrenos_semana", 0) ?: 0
-            return Metas(if (n in 1..14) n else META_POR_DEFECTO, m?.optString("carrera").orEmpty().trim())
+            val libre = n == 0 && m?.optString("fuente") == "Calendario"      // cero de verdad: esta semana no agendaste entrenos
+            return Metas(if (n in 1..14 || libre) n else META_POR_DEFECTO, m?.optString("carrera").orEmpty().trim())
         }
 
-        fun metas(context: Context) = metas(Conexion(context).resumen)
-
-        /** "entrenos esta semana", o "semana completa" si ya llegaste a la meta. */
-        fun bajada(n: Int, meta: Int) = if (n >= meta) "semana completa" else "entrenos esta semana"
-        private const val PREFS = "widget_marte"
+        /** "entrenos esta semana", o "semana completa" si ya llegaste a la meta. Sin entrenos agendados: lo que igual hiciste. */
+        fun bajada(s: Semana) = when {
+            s.libre -> if (s.extra > 0) "igual hiciste ${s.extra}" else "nada agendado"
+            s.hechos >= s.total -> "semana completa"
+            else -> "entrenos esta semana"
+        }
+        fun cuenta(s: Semana) = if (s.libre) "Semana libre" else "${s.hechos} de ${s.total}"
         private val LETRAS = listOf("L", "M", "M", "J", "V", "S", "D")
         private val CELDAS = listOf(R.id.dia0, R.id.dia1, R.id.dia2, R.id.dia3, R.id.dia4, R.id.dia5, R.id.dia6)
         private val CUENTA = setOf("trote", "cerro", "fuerza", "cardio", "movilidad", "otro")
 
         private fun lunes(): LocalDate = LocalDate.now(TiempoChile.ZONA_CHILE).let { it.minusDays((it.dayOfWeek.value - 1).toLong()) }
 
-        fun aMano(context: Context): Set<Long> =
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getStringSet("dias", emptySet())!!.mapNotNull { it.toLongOrNull() }.toSet()
-
-        fun delReloj(context: Context): Set<Long> {
-            val r = runCatching { JSONObject(Conexion(context).resumen) }.getOrNull() ?: return emptySet()
-            val dias = r.optJSONObject("deporte")?.optJSONArray("dias") ?: return emptySet()
-            return (0 until dias.length()).map { dias.getJSONObject(it) }.filter { it.optString("grupo") in CUENTA }
-                .map { Instant.ofEpochMilli(it.optLong("fecha")).atZone(TiempoChile.ZONA_CHILE).toLocalDate().toEpochDay() }.toSet()
-        }
-
-        fun alternar(context: Context, dia: Long) {
-            if (dia > LocalDate.now(TiempoChile.ZONA_CHILE).toEpochDay()) return   // el futuro no se marca
-            val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val ya = aMano(context)
-            val nuevo = (if (dia in ya) ya - dia else ya + dia).filter { it > dia - 400 }.map { it.toString() }.toSet()
-            p.edit().putStringSet("dias", nuevo).apply()
+        /**
+         * La semana que empieza en [lunes]. Con el cerebro nuevo sale de Google Calendar (deporte.semana): cuántos entrenos
+         * agendaste, cuántos hiciste y qué días quedaron libres. Si el resumen guardado es de la semana pasada, sirve su
+         * proxima_semana. Sin eso (cerebro anterior o calendario caído) se cuentan los días con entreno del reloj.
+         */
+        fun semana(resumen: String, lunes: LocalDate): Semana {
+            val dep = runCatching { JSONObject(resumen).optJSONObject("deporte") }.getOrNull()
+            for (nombre in listOf("semana", "proxima_semana")) {
+                val s = dep?.optJSONObject(nombre) ?: continue
+                val dias = s.optJSONArray("dias") ?: continue
+                if (dias.length() != 7 || dias.optJSONObject(0)?.optString("dia") != lunes.toString()) continue
+                return Semana(s.optInt("hechos"), s.optInt("total"), s.optInt("extra"), (0 until 7).map {
+                    val d = dias.getJSONObject(it)
+                    if (d.optInt("hechos") > 0) Dia.HECHO else if (d.optInt("plan") > 0) Dia.PLAN else Dia.LIBRE
+                })
+            }
+            val xs = dep?.optJSONArray("dias")
+            val hechos = if (xs == null) emptySet() else (0 until xs.length()).map { xs.getJSONObject(it) }.filter { it.optString("grupo") in CUENTA }
+                .map { Instant.ofEpochMilli(it.optLong("fecha")).atZone(TiempoChile.ZONA_CHILE).toLocalDate() }.toSet()
+            val dias = (0 until 7).map { if (lunes.plusDays(it.toLong()) in hechos) Dia.HECHO else Dia.PLAN }
+            return Semana(dias.count { it == Dia.HECHO }, metas(resumen).semana, 0, dias)
         }
 
         fun pintar(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, WidgetMarte::class.java))
             if (ids.isEmpty()) return
-            val lun = lunes().toEpochDay()
+            val lun = lunes()
+            val resumen = Conexion(context).resumen
+            val semana = semana(resumen, lun)
             val hoy = LocalDate.now(TiempoChile.ZONA_CHILE).toEpochDay()
-            val marcados = aMano(context) + delReloj(context)
-            val semana = (0 until 7).map { lun + it }
             ids.forEach { id ->
                 val (w, h) = tamano(manager, id, 250, 180)
                 val v = RemoteViews(context.packageName, R.layout.widget_marte)
-                v.setImageViewBitmap(R.id.lienzo, dibujar(context, w, h, semana, marcados, hoy))
-                val n = semana.count { it in marcados }
-                v.setContentDescription(R.id.lienzo, "$n de ${metas(context).semana} entrenos esta semana")
-                semana.forEachIndexed { i, dia ->
-                    val celda = CELDAS[i]
-                    val pi = PendingIntent.getBroadcast(context, 200 + i, Intent(context, ToqueWidget::class.java).setAction("orbita.marte.$dia").putExtra("dia", dia),
-                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-                    v.setOnClickPendingIntent(celda, pi)
-                }
-                v.setOnClickPendingIntent(android.R.id.background, PendingIntent.getActivity(context, 299, OrbitaActivity.abrir(context, "ejercicio"),
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                v.setImageViewBitmap(R.id.lienzo, dibujar(context, w, h, semana, hoy - lun.toEpochDay(), metas(resumen).carrera))
+                v.setContentDescription(R.id.lienzo, "${cuenta(semana)}, ${bajada(semana)}. Toca para abrir Ejercicio.")
+                val abrir = PendingIntent.getActivity(context, 299, OrbitaActivity.abrir(context, "ejercicio"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                (CELDAS + android.R.id.background).forEach { v.setOnClickPendingIntent(it, abrir) }
                 manager.updateAppWidget(id, v)
             }
         }
 
-        fun dibujar(context: Context, w: Float, h: Float, semana: List<Long>, marcados: Set<Long>, hoy: Long): android.graphics.Bitmap {
+        fun dibujar(context: Context, w: Float, h: Float, s: Semana, hoy: Long, carrera: String): android.graphics.Bitmap {
             val l = lienzo(context, w, h)
             l.fondo(Tinta.NOCHE_ARRIBA, Tinta.NOCHE_ABAJO)
-            val n = semana.count { it in marcados }
-            val mt = metas(context)
-            if (w < 200f) return chico(l, w, h, semana, marcados, hoy, n, mt.semana, mt.carrera)
+            if (w < 200f) return chico(l, w, h, s, hoy, carrera)
             // arriba a la izquierda: la cuenta de la semana, "0 de 6" / "entrenos esta semana", y la carrera si hay una
-            l.texto("$n de ${mt.semana}", 16f, 34f, 26f, Tinta.BLANCO, peso = Typeface.BOLD)
-            l.texto(bajada(n, mt.semana), 16f, 52f, 13f, Tinta.TENUE)
-            if (mt.carrera.isNotEmpty()) {
+            // sin entrenos agendados dice "Semana libre", más chico para que no llegue a Marte
+            l.texto(cuenta(s), 16f, 34f, if (s.libre) min(16f, 16f * (w * 0.4f) / l.medir(cuenta(s), 16f, Typeface.BOLD)) else 26f, Tinta.BLANCO, peso = Typeface.BOLD)
+            l.texto(bajada(s), 16f, 52f, 13f, Tinta.TENUE)
+            if (carrera.isNotEmpty()) {
                 // "Meta: Ironman sprint" puede no caber al lado de Marte: en ese caso va en dos líneas
                 val tope = w * 0.33f + 10f
-                val frase = "Meta: ${mt.carrera}"
+                val frase = "Meta: $carrera"
                 if (l.medir(frase, 12f) <= tope) l.textoCorto(frase, 16f, 68f, 12f, Tinta.TENUE, tope)
-                else { l.texto("Meta:", 16f, 68f, 12f, Tinta.TENUE); l.textoCorto(mt.carrera, 16f, 83f, 12f, Tinta.TENUE, tope) }
+                else { l.texto("Meta:", 16f, 68f, 12f, Tinta.TENUE); l.textoCorto(carrera, 16f, 83f, 12f, Tinta.TENUE, tope) }
             }
             // Marte con siete lunas en órbita, una por día
             val fila = 48f
@@ -240,31 +244,33 @@ class WidgetMarte : AppWidgetProvider() {
             val r = min(zona * 0.26f, w * 0.15f)
             val rx = min(w * 0.33f - 6f, r * 1.7f); val ry = r * 0.5f; val inc = -14f
             l.orbita(cx, cy, rx, ry, inc, Color.parseColor("#5F6B87"), atras = true)
-            val lunas = semana.mapIndexed { i, d -> Triple(168f - i * 26f, d in marcados, d == hoy) }
-            fun dibujarLunas(frente: Boolean) = lunas.forEach { (ang, ok, esHoy) ->
+            val lunas = s.dias.mapIndexed { i, d -> Triple(168f - i * 26f, d, i.toLong() == hoy) }
+            fun dibujarLunas(frente: Boolean) = lunas.forEach { (ang, dia, esHoy) ->
+                val ok = dia == Dia.HECHO
                 val a = ang * PI.toFloat() / 180f
                 if ((sin(a) > 0) != frente) return@forEach
                 val (x, y) = l.enOrbita(cx, cy, rx, ry, inc, ang)
-                val rr = max(3f, r * (if (ok) 0.13f else 0.09f))
+                val rr = if (dia == Dia.LIBRE) max(1.6f, r * 0.045f) else max(3f, r * (if (ok) 0.13f else 0.09f))   // un día libre es apenas un punto
                 if (ok) l.c.drawCircle(x, y, rr * 1.9f, l.relleno(Color.argb(0x47, 0xFF, 0xF1, 0xE6)))
                 l.c.drawCircle(x, y, rr, l.relleno(if (ok) Color.parseColor("#FFF1E6") else if (esHoy) Color.parseColor("#FFC9A8") else Color.parseColor("#46506B")))
             }
             dibujarLunas(false)
-            marteLleno(l, cx, cy, r, n, mt.semana)
+            marteLleno(l, cx, cy, r, s.hechos, s.total)
             l.orbita(cx, cy, rx, ry, inc, Color.parseColor("#5F6B87"), atras = false)
             dibujarLunas(true)
             // abajo: los siete días, tocables
             val cw = (w - 24f) / 7f
-            semana.forEachIndexed { i, d ->
+            s.dias.forEachIndexed { i, dia ->
                 val x = 12f + cw * (i + 0.5f); val y = h - 28f
-                val ok = d in marcados
+                val ok = dia == Dia.HECHO; val d = i.toLong()
                 when {
+                    dia == Dia.LIBRE -> {}                 // libre: solo la letra
                     ok -> l.c.drawCircle(x, y, 11f, l.relleno(Tinta.MARTE))
                     d == hoy -> l.c.drawCircle(x, y, 10f, l.trazo(Tinta.MARTE, 2.5f))
                     d < hoy -> l.c.drawCircle(x, y, 10f, l.trazo(Color.parseColor("#7F8BA6"), 1.5f))
                     else -> l.c.drawCircle(x, y, 11f, l.relleno(Color.parseColor("#2A344D")))
                 }
-                l.texto(LETRAS[i], x, y + 4.5f, 12f, if (ok) Color.parseColor("#2A0E05") else Tinta.SUAVE, Paint.Align.CENTER, Typeface.BOLD)
+                l.texto(LETRAS[i], x, y + 4.5f, 12f, tintaDia(dia, d == hoy), Paint.Align.CENTER, Typeface.BOLD)
             }
             return l.imagen
         }
@@ -277,8 +283,14 @@ class WidgetMarte : AppWidgetProvider() {
             l.planetaLleno(cx, cy, r, Color.parseColor("#FFB48A"), Color.parseColor("#DE6233"), Color.parseColor("#5E1F0C"),
                 parteLlena(n, meta), meta, Color.argb(0x66, 0xFF, 0x8A, 0x4C))
 
-        /** Marte en 2 × 2 (diseño mosaico): título, planeta al centro, la cuenta y los siete días abajo (los mismos lugares tocables). */
-        private fun chico(l: Lienzo, w: Float, h: Float, semana: List<Long>, marcados: Set<Long>, hoy: Long, n: Int, meta: Int, carrera: String): android.graphics.Bitmap {
+        private fun tintaDia(dia: Dia, esHoy: Boolean) = when {
+            dia == Dia.HECHO -> Color.parseColor("#2A0E05")
+            dia == Dia.LIBRE && !esHoy -> Color.parseColor("#6E7A94")
+            else -> Tinta.SUAVE
+        }
+
+        /** Marte en 2 × 2 (diseño mosaico): título, planeta al centro, la cuenta y los siete días abajo (los mismos lugares). */
+        private fun chico(l: Lienzo, w: Float, h: Float, s: Semana, hoy: Long, carrera: String): android.graphics.Bitmap {
             val k = (h / 189f).coerceIn(0.6f, 1.3f)
             // título: la meta si hay ("Meta: Ironman sprint"; si no cabe, solo el nombre) o "Entreno"
             val titulo = when { carrera.isEmpty() -> "Entreno"; l.medir("Meta: $carrera", 12f) <= w - 32f -> "Meta: $carrera"; else -> carrera }
@@ -287,36 +299,34 @@ class WidgetMarte : AppWidgetProvider() {
             val cx = w / 2f; val cy = 64f * k
             val rx = r * 1.85f; val ry = r * 0.5f; val inc = -14f
             l.orbita(cx, cy, rx, ry, inc, Color.parseColor("#5F6B87"), atras = true)
-            marteLleno(l, cx, cy, r, n, meta)
+            marteLleno(l, cx, cy, r, s.hechos, s.total)
             l.orbita(cx, cy, rx, ry, inc, Color.parseColor("#5F6B87"), atras = false)
-            l.textoCorto("$n de $meta", cx, cy + r + 30f * k, 20f, Tinta.BLANCO, w - 24f, Paint.Align.CENTER, Typeface.BOLD)
-            l.textoCorto(bajada(n, meta), cx, cy + r + 47f * k, 11f, Tinta.TENUE, w - 24f, Paint.Align.CENTER)
+            l.textoCorto(cuenta(s), cx, cy + r + 30f * k, 20f, Tinta.BLANCO, w - 24f, Paint.Align.CENTER, Typeface.BOLD)
+            l.textoCorto(bajada(s), cx, cy + r + 47f * k, 11f, Tinta.TENUE, w - 24f, Paint.Align.CENTER)
             val cw = (w - 24f) / 7f
             val rr = min(8f, cw / 2f - 1.5f)
-            semana.forEachIndexed { i, d ->
+            s.dias.forEachIndexed { i, dia ->
                 val x = 12f + cw * (i + 0.5f); val y = h - 24f
-                val ok = d in marcados
+                val ok = dia == Dia.HECHO; val d = i.toLong()
                 when {
+                    dia == Dia.LIBRE -> {}
                     ok -> l.c.drawCircle(x, y, rr, l.relleno(Tinta.MARTE))
                     d == hoy -> l.c.drawCircle(x, y, rr - 1f, l.trazo(Tinta.MARTE, 2f))
                     d < hoy -> l.c.drawCircle(x, y, rr - 0.5f, l.trazo(Color.parseColor("#7F8BA6"), 1.2f))
                     else -> l.c.drawCircle(x, y, rr, l.relleno(Color.parseColor("#2A344D")))
                 }
-                l.texto(LETRAS[i], x, y + 3.2f, 9f, if (ok) Color.parseColor("#2A0E05") else Tinta.SUAVE, Paint.Align.CENTER, Typeface.BOLD)
+                l.texto(LETRAS[i], x, y + 3.2f, 9f, tintaDia(dia, d == hoy), Paint.Align.CENTER, Typeface.BOLD)
             }
             return l.imagen
         }
     }
 }
 
-/** Toques de los widgets que no abren la app: cambiar de ciudad y marcar un día. */
+/** Toques de los widgets que no abren la app: cambiar de ciudad. */
 class ToqueWidget : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val a = intent.action.orEmpty()
-        when {
-            a == "orbita.atardecer.ciudad" -> { WidgetAtardecer.cambiarCiudad(context); WidgetAtardecer.pintar(context) }
-            a.startsWith("orbita.marte.") -> { WidgetMarte.alternar(context, intent.getLongExtra("dia", -1)); WidgetMarte.pintar(context) }
-        }
+        if (a == "orbita.atardecer.ciudad") { WidgetAtardecer.cambiarCiudad(context); WidgetAtardecer.pintar(context) }
     }
 }
 

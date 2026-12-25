@@ -38,10 +38,11 @@
   function entreno(d, ahora) {
     const hoy = D.agenda(d.eventos, ahora).hoy.find(D.esEntreno), u = d.deporte && d.deporte.ultimo;
     const detalle = u ? [u.tipo, u.km ? String(u.km).replace('.', ',') + ' km' : '', u.rpe ? 'esfuerzo ' + u.rpe + ' de 10' : '', u.dolor ? 'dolor ' + u.dolor + (u.zona ? ' en ' + u.zona.toLowerCase() : '') : 'sin dolor'].filter(Boolean).join(', ') : '';
+    const sem = D.semanaEntreno(d.deporte, ahora), sig = sem && sem.siguiente;
     const cuandoUltimo = u && u.fecha ? -D.diasHasta(u.fecha, ahora) : null;
     return seccion('Entreno', (hoy
       ? `<p class="destacado">${U.esc(hoy.titulo)}</p>${hoy.todoElDia ? '' : `<p class="sub">${hoy.inicio <= ahora ? 'En curso' : 'A las ' + U.hora(hoy.inicio)}</p>`}`
-      : vacio('Hoy no queda entreno en tu calendario.')) +
+      : vacio(sem && sem.listoHoy ? 'Entreno listo por hoy.' : 'Hoy no queda entreno en tu calendario.') + (sig ? `<p class="sub">Lo siguiente: ${U.esc(sig.titulo)}, ${D.diaCorto(sig.inicio)} a las ${U.hora(sig.inicio)}</p>` : '')) +
       (u ? `<p class="sub ${u.dolor >= 6 ? 'lv-crit' : ''}">Último${cuandoUltimo != null ? ', ' + (cuandoUltimo <= 0 ? 'hoy' : cuandoUltimo === 1 ? 'ayer' : 'hace ' + cuandoUltimo + ' días') : ''}: ${U.esc(detalle)}</p>` : '') +
       (porCompletar(d) ? `<p class="sub">El reloj registró ${U.esc(D.nombreEntreno(porCompletar(d)).toLowerCase())}. <button class="enlace" data-completar>Anotar cómo te sentiste</button></p>` : ''));
   }

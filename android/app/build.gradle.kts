@@ -24,8 +24,8 @@ android {
         create("completa") {
             dimension = "red"
             applicationId = "cl.nacho.orbita.app"
-            versionCode = 9
-            versionName = "3.6"
+            versionCode = 10
+            versionName = "3.7"
         }
     }
 

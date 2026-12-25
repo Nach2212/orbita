@@ -72,7 +72,7 @@
   const pasosPasados = (p, ahora) => plazos(p, ahora).filter((x) => x.dias < 0);
 
   // ---------- agenda ----------
-  const ENTRENO = /\bentren|\btrot(e|ar)|\brunning|\bcorrer\b|calisten|\bgym\b|gimnasio|\bpesas\b|handstand|\bnataci|\bnad(o|ar)\b|\bpiscina|\bciclismo|\bbici(cleta)?\b|\btriatl/i;
+  const ENTRENO = /\bentren|\btrot(e|ar)|\brunning|\bcorrer\b|calisten|\bgym\b|gimnasio|\bpesas\b|handstand|\bnataci|\bnad(o|ar)\b|\bpiscina|\bciclismo|\bbici(cleta)?\b|\btriatl|\bduatl|\bhiit\b|\byoga\b|\bpilates\b|\belongaci|\bmovilidad\b(?! (sustentable|urbana|social|estudiantil|acad[eé]mica))/i;
   const esEntreno = (e) => ENTRENO.test(e.titulo || '');
 
   function agenda(eventos, ahora = Date.now()) {
@@ -108,11 +108,31 @@
 
   // ---------- entrenos ----------
   const NOMBRES = { trote: 'Trote', cerro: 'Cerro', fuerza: 'Calistenia o fuerza', movilidad: 'Movilidad', cardio: 'Cardio' };
-  const nombreEntreno = (x) => (x.grupo === 'trote' ? 'Trote' : /^otro/i.test(x.tipo || '') || !x.tipo ? NOMBRES[x.grupo] || 'Ejercicio' : x.tipo);
+  const deCardio = (t) => { const n = /nataci|\bnad(o|ar)\b|piscina/i.test(t), b = /ciclismo|\bbici/i.test(t); return n && b ? 'Nado o bici' : n ? 'Nado' : b ? 'Bici' : ''; };
+  const nombreEntreno = (x) => (x.grupo === 'cardio' && deCardio(x.tipo || '') ? deCardio(x.tipo) : x.grupo === 'trote' ? 'Trote' : /^otro/i.test(x.tipo || '') || !x.tipo ? NOMBRES[x.grupo] || 'Ejercicio' : x.tipo);
   function ritmo(x) {
     if (x.grupo !== 'trote' || !(x.km > 0.5) || !x.min) return '';
     const s = Math.round(x.min * 60 / x.km); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' /km';
   }
+
+  // La semana sale de Google Calendar (cerebro nuevo). Los datos guardados pueden ser de la semana pasada: ahí sirve la próxima.
+  // Lo que no está hecho se vuelve a mirar con la fecha de ahora: falta (ya pasó), hoy o viene. Sin eso, null y todo sigue como antes.
+  function semanaEntreno(p, ahora = Date.now()) {
+    if (!p || !p.semana) return null;
+    const lunes = numeroDia(ahora) - (new Date(claveDia(ahora) + 'T12:00:00Z').getUTCDay() + 6) % 7;
+    const de = (n) => [p.semana, p.proxima_semana].find((s) => s && s.desde && numeroDia(s.desde) === n), esta = de(lunes);
+    if (!esta) return null;
+    const entrenos = (esta.entrenos || []).map((x) => { const n = diasHasta(x.inicio, ahora); return { ...x, estado: x.estado === 'hecho' ? 'hecho' : n < 0 ? 'falta' : n === 0 ? 'hoy' : 'viene' }; });
+    const proxima = de(lunes + 7) || null, fin = (x) => x.inicio + (x.min || 0) * 60e3;
+    const siguiente = entrenos.concat((proxima && proxima.entrenos) || []).find((x) => x.estado !== 'hecho' && x.estado !== 'falta' && fin(x) > ahora) || null;
+    return { total: esta.total, hechos: esta.hechos, extra: esta.extra || 0, entrenos, proxima: proxima ? proxima.total : null, siguiente, listoHoy: entrenos.some((x) => x.estado === 'hecho' && diasHasta(x.inicio, ahora) === 0) };
+  }
+  // "Anotar que lo hice" sale 3 horas después de terminado: antes, lo más probable es que todavía llegue solo del reloj.
+  const puedeAnotarse = (x, ahora = Date.now()) => x.estado !== 'hecho' && x.inicio + (x.min || 0) * 60e3 + 3 * 3600e3 < ahora;
+  const TIPO = { trote: 'Running', bici: 'Ciclismo', nado: 'Natación', fuerza: 'Calistenia', movilidad: 'Movilidad', cerro: 'Trail', cardio: 'Cardio' };
+  const tipoDe = (x) => TIPO[x.deporte] || String(x.titulo || 'Ejercicio').slice(0, 60);
+  const SEMANA = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+  const diaCorto = (ms) => SEMANA[new Date(claveDia(ms) + 'T12:00:00Z').getUTCDay()] + ' ' + Number(claveDia(ms).slice(8));
 
   // ---------- plata ----------
   // Un traspaso entre cuentas propias no es gasto ni ingreso.
@@ -168,7 +188,7 @@
     return { base, partes, suma: Math.round(partes.reduce((a, p) => a + p.parte, 0)), delExcel: !!f.division };
   }
 
-  const api = { ultimoSaldo, division, claveDia, fechaCorta, textoPaso, fondos, cuentas, diasHasta, diasDe, textoDias, grupoProyecto, separarProyectos, plazos, plazosCercanos, proximos, pasosPasados, esEntreno, agenda, prioridades, nombreEntreno, ritmo, signoMovimiento };
+  const api = { semanaEntreno, puedeAnotarse, tipoDe, diaCorto, ultimoSaldo, division, claveDia, fechaCorta, textoPaso, fondos, cuentas, diasHasta, diasDe, textoDias, grupoProyecto, separarProyectos, plazos, plazosCercanos, proximos, pasosPasados, esEntreno, agenda, prioridades, nombreEntreno, ritmo, signoMovimiento };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.OrbitaDatos = api;
 })(typeof window !== 'undefined' ? window : globalThis);

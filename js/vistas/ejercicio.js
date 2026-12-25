@@ -14,6 +14,16 @@
     return `<li${U.atributosCambio(x)}><span class="cuando">${cuando(x.fecha, ahora)}</span><span class="que">${U.esc(D.nombreEntreno(x))}${datos ? `<small>${datos}</small>` : ''}${sentido ? `<small class="${x.dolor >= 6 ? 'lv-crit' : ''}">${sentido}</small>` : ''}${U.estadoCambio(x)}</span></li>`;
   }
 
+  // Esta semana: lo que agendaste en Google Calendar y cómo va. Sin eso (cerebro anterior o calendario caído) la sección no sale.
+  function semana(s, ahora, puede) {
+    if (!s) return '';
+    const detalle = (x) => (x.estado === 'hecho' ? '<small class="lv-ok">Hecho</small>' : x.estado === 'falta' ? '<small>Sin registro del reloj</small>' : `<small>${x.estado === 'hoy' ? 'Hoy a las ' : 'A las '}${U.hora(x.inicio)}</small>`);
+    const fila = (x) => `<li data-plan="${x.inicio}"${U.atributosCambio(x)}><span class="cuando">${D.diaCorto(x.inicio)}</span><span class="que">${U.esc(x.titulo)}${x._guardando || x._error ? U.estadoCambio(x) : detalle(x) + (puede && D.puedeAnotarse(x, ahora) ? '<span class="opciones"><button class="enlace" data-hecho>Lo hice igual</button></span>' : '')}</span></li>`;
+    const prox = s.proxima == null ? '' : s.proxima === 0 ? 'La próxima semana está libre.' : `La próxima semana: ${s.proxima} ${s.proxima === 1 ? 'entreno' : 'entrenos'}.`;
+    return `<section class="sec p-rosa"><h2>Esta semana${s.total ? `<span class="dato">${s.hechos} de ${s.total}</span>` : ''}</h2>${s.total ? `<ul class="filas cortas semana">${s.entrenos.map(fila).join('')}</ul>` : '<p class="vacio">Semana libre: no tienes entrenos agendados.</p>'}
+      <p class="pie">${s.extra ? (s.extra === 1 ? 'Hiciste 1 entreno más, fuera del plan. ' : `Hiciste ${s.extra} entrenos más, fuera del plan. `) : ''}${prox} Para mover o borrar uno, hazlo en Google Calendar.</p></section>`;
+  }
+
   const horas = (n) => String(Math.round(n * 10) / 10).replace('.', ',') + ' h';
   const diaMes = (f) => Number(f.slice(8, 10)) + '/' + Number(f.slice(5, 7));
 
@@ -42,18 +52,20 @@
     const p = d.deporte, ahora = Date.now();
     if (!p || !p.ok) { v.innerHTML = `<header class="titulo"><h1>Ejercicio</h1></header>${U.falta('Tus entrenos necesitan algo', p && p.falta)}`; return; }
     const u = p.ultimo, hoy = D.agenda(d.eventos, ahora).hoy.find(D.esEntreno), semanas = p.semanas || [];
+    const sem = D.semanaEntreno(p, ahora), sig = sem && sem.siguiente;
     const dias = p.dias || p.ultimos || [], meta = Number((String(p.meta || '').match(/(\d{1,3})\s*k/i) || [])[1]) || 0, largo = Math.max(0, ...dias.filter((x) => x.fecha > ahora - 28 * 864e5).filter((x) => x.grupo === 'trote').map((x) => x.km || 0));
     v.innerHTML = `<header class="titulo"><h1>Ejercicio</h1>${p.meta ? `<p>Meta: ${U.esc(p.meta)}</p>` : ''}</header>
       ${u && u.dolor >= 6 ? `<p class="destacado lv-crit">Dolor ${u.dolor} de 10${u.zona ? ' en ' + U.esc(u.zona.toLowerCase()) : ''} en tu último registro. Hoy conviene descanso o movilidad.</p>` : ''}
       ${meta && largo ? `<section class="sec">${G.ruta(largo, meta)}</section>` : ''}
       <div class="dos"><div>
-        <section class="sec"><h2>Hoy</h2>${hoy ? `<p class="destacado">${U.esc(hoy.titulo)}</p>${hoy.todoElDia ? '' : `<p class="sub">A las ${U.hora(hoy.inicio)}</p>`}` : '<p class="vacio">No queda entreno en tu calendario.</p>'}</section>
+        <section class="sec"><h2>Hoy</h2>${hoy ? `<p class="destacado">${U.esc(hoy.titulo)}</p>${hoy.todoElDia ? '' : `<p class="sub">A las ${U.hora(hoy.inicio)}</p>`}` : `<p class="vacio">${sem && sem.listoHoy ? 'Listo por hoy.' : 'No queda entreno en tu calendario.'}</p>${sig ? `<p class="sub">Lo siguiente: ${U.esc(sig.titulo)}, ${D.diaCorto(sig.inicio)} a las ${U.hora(sig.inicio)}</p>` : ''}`}</section>
+        ${semana(sem, ahora, !!d.cambios)}
         <section class="sec"><h2>Kilómetros por semana</h2>${G.semanas(semanas)}</section>
       </div>
       <section class="sec"><h2>Tus últimas 4 semanas</h2>${G.mes(dias, ahora)}</section></div>
       ${sueno(p.sueno)}
       <section class="sec"><h2>Últimos entrenos</h2>${(p.ultimos || []).length ? `<ul class="filas cortas">${p.ultimos.slice(0, 8).map((x) => fila(x, ahora)).join('')}</ul>` : '<p class="vacio">Todavía no hay entrenos.</p>'}</section>
       ${celular()}`;
-    v.onclick = (e) => { if (A.tocarFalla(e)) return; if (e.target.closest('[data-ajustes]') && window.OrbitaNativo) { window.OrbitaNativo.ajustes(); return; } const b = e.target.closest('[data-completar]'); if (b) A.completarEntreno(p.ultimos.find((x) => x.huella === b.dataset.completar), p.zonas); };
+    v.onclick = (e) => { if (A.tocarFalla(e)) return; if (e.target.closest('[data-ajustes]') && window.OrbitaNativo) { window.OrbitaNativo.ajustes(); return; } const h = e.target.closest('[data-hecho]'); if (h) { const i = Number(h.closest('[data-plan]').dataset.plan); return A.entrenoHecho(sem.entrenos.find((x) => x.inicio === i)); } const b = e.target.closest('[data-completar]'); if (b) A.completarEntreno(p.ultimos.find((x) => x.huella === b.dataset.completar), p.zonas); };
   };
 })();
