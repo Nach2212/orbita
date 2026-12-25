@@ -123,7 +123,7 @@ test('semana de entreno: tres estados con la hora de ahora, lo siguiente y la pr
 });
 test('entrenos: movilidad, yoga y duatlón cuentan; el nado y la bici tienen su nombre', () => {
   ['Movilidad y hombros en casa', 'Yoga', 'Duatlón', 'HIIT 20 min', 'Elongación'].forEach((t) => assert.ok(D.esEntreno({ titulo: t }), t)); ['Movilidad sustentable: clase', 'Movilidad académica'].forEach((t) => assert.ok(!D.esEntreno({ titulo: t }), t));
-  assert.deepEqual(['Ciclismo', 'Natación (piscina)', 'Natación / Ciclismo', 'Elíptica'].map((tipo) => D.nombreEntreno({ grupo: 'cardio', tipo })), ['Bici', 'Nado', 'Nado o bici', 'Elíptica']);
+  assert.deepEqual(['Ciclismo', 'Natación (piscina)', 'Natación / Ciclismo', 'Elíptica'].map((tipo) => D.nombreEntreno({ grupo: 'cardio', tipo })), ['Bici', 'Natación', 'Natación o bici', 'Elíptica']);
 });
 
 // ---------- por revisar ----------
@@ -151,3 +151,13 @@ test('por revisar: lo que solo ve el cerebro se suma sin repetir lo que ya se mi
   assert.deepEqual(r.cosas.map((x) => x.que), ['Categorías', 'Algo nuevo']); assert.deepEqual(r.cosas[0].partes.map((x) => x.texto), ['Lab no tiene grupo', 'Otra no está en Presupuesto']); assert.equal(r.cosas[1].hacer, 'Haz esto'); assert.deepEqual(r.sinLeer, ['Carrera']); assert.ok(r.completa);
 });
 test('por revisar: sin datos o con la planilla caída no revienta', () => { [null, {}, { proyectos: { ok: false } }, { revision: null }].forEach((d) => assert.deepEqual(D.porRevisar(d, AHORA).cosas, [])); });
+
+test('completar: bici y natación por separado, con lo del reloj elegido', () => {
+  const t = (tipo, grupo = 'cardio') => D.tiposDe({ tipo, grupo });
+  assert.equal(t('Ciclismo').elegido, 'bici'); assert.equal(t('Bicicleta estática').elegido, 'bici'); assert.equal(t('Natación (aguas abiertas)').elegido, 'nado'); assert.equal(t('Running', 'trote').elegido, 'trote');
+  assert.deepEqual(t('Ciclismo').opciones.map((x) => x[1]), ['Trote', 'Bici', 'Natación', 'Calistenia o fuerza', 'Movilidad', 'Cerro']);
+  assert.deepEqual(t('Otro (0)', 'otro').opciones[0], ['', 'Elige uno']); assert.equal(t('Otro (0)', 'otro').elegido, ''); assert.deepEqual(t('Elíptica').opciones.pop(), ['cardio', 'Elíptica']);
+  assert.deepEqual(D.tipoElegido({ tipo: 'Ciclismo' }, 'bici', 'x'), { grupo: 'cardio', deporte: 'bici', notas: 'x' });
+  assert.deepEqual(D.tipoElegido({ tipo: 'Otro (0)' }, 'nado', ''), { grupo: 'cardio', deporte: 'nado', notas: 'Nado.' });
+  assert.deepEqual(D.tipoElegido({ tipo: 'Otro (0)' }, 'fuerza', 'x'), { grupo: 'fuerza', notas: 'x' }); assert.equal(D.deporteDe('Natación / Ciclismo'), '');
+});

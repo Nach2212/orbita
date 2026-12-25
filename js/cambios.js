@@ -98,7 +98,8 @@
         if (e.estado !== 'hecho') { e.estado = 'hecho'; s.hechos++; }
         (p.ultimos = p.ultimos || []).unshift({ huella: x.datos.huella, fecha: e.inicio, tipo: x.datos.tipo, grupo: GRUPO[e.deporte] || e.deporte, km: Number(x.datos.km) || 0, min: Number(x.datos.min) || 0, falta: true }); },
       listo: (d, x) => !!buscar((d.deporte || {}).ultimos, 'huella', x.datos.huella) },
-    entreno_completar: { pieza: (d, x) => buscar((d.deporte || {}).ultimos, 'huella', x.datos.huella), poner: (d, x) => { const e = buscar((d.deporte || {}).ultimos, 'huella', x.datos.huella); if (e) Object.assign(e, { falta: false, rpe: Number(x.datos.rpe), dolor: Number(x.datos.dolor), zona: x.datos.zona }); },
+    entreno_completar: { pieza: (d, x) => buscar((d.deporte || {}).ultimos, 'huella', x.datos.huella), poner: (d, x) => { const e = buscar((d.deporte || {}).ultimos, 'huella', x.datos.huella); const dep = x.datos.deporte;
+        if (e) Object.assign(e, { falta: false, rpe: Number(x.datos.rpe), dolor: Number(x.datos.dolor), zona: x.datos.zona }, dep && D.deporteDe(e.tipo) !== dep ? { tipo: dep === 'bici' ? 'Ciclismo' : 'Natación', grupo: 'cardio' } : {}); },
       listo: (d, x) => { const e = buscar((d.deporte || {}).ultimos, 'huella', x.datos.huella); return !e || !e.falta; } },
   };
 

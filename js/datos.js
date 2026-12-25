@@ -108,7 +108,21 @@
 
   // ---------- entrenos ----------
   const NOMBRES = { trote: 'Trote', cerro: 'Cerro', fuerza: 'Calistenia o fuerza', movilidad: 'Movilidad', cardio: 'Cardio' };
-  const deCardio = (t) => { const n = /nataci|\bnad(o|ar)\b|piscina/i.test(t), b = /ciclismo|\bbici/i.test(t); return n && b ? 'Nado o bici' : n ? 'Nado' : b ? 'Bici' : ''; };
+  const deCardio = (t) => { const n = /nataci|\bnad(o|ar)\b|piscina/i.test(t), b = /ciclismo|\bbici/i.test(t); return n && b ? 'Natación o bici' : n ? 'Natación' : b ? 'Bici' : ''; };
+  // Bici y natación son dos deportes. El cerebro los guarda en el grupo cardio y el nombre del reloj dice cuál fue ('' = no se sabe).
+  const deporteDe = (tipo) => ({ Bici: 'bici', 'Natación': 'nado' }[deCardio(tipo || '')] || '');
+  // Las opciones de "Tipo" al completar un entreno, con la que ya dijo el reloj elegida.
+  function tiposDe(e) {
+    const xs = [['trote', 'Trote'], ['bici', 'Bici'], ['nado', 'Natación'], ['fuerza', 'Calistenia o fuerza'], ['movilidad', 'Movilidad'], ['cerro', 'Cerro']], clave = e.grupo === 'cardio' ? deporteDe(e.tipo) || 'cardio' : e.grupo;
+    if (clave === 'cardio') xs.push(['cardio', /nataci|cicl/i.test(e.tipo || '') || !e.tipo ? 'Otro cardio' : e.tipo]);   // elíptica, remo
+    const sabe = xs.some((x) => x[0] === clave);
+    return { opciones: sabe ? xs : [['', 'Elige uno']].concat(xs), elegido: sabe ? clave : '' };
+  }
+  // Lo que se manda: el cerebro publicado entiende el grupo; el deporte aparte lo usa el nuevo. Si el reloj no lo dijo, queda también en las notas.
+  function tipoElegido(e, clave, notas = '') {
+    if (clave !== 'bici' && clave !== 'nado') return { grupo: clave, notas };
+    return { grupo: 'cardio', deporte: clave, notas: deporteDe(e.tipo) === clave ? notas : [clave === 'bici' ? 'Bici.' : 'Nado.', notas].filter(Boolean).join(' ') };
+  }
   const nombreEntreno = (x) => (x.grupo === 'cardio' && deCardio(x.tipo || '') ? deCardio(x.tipo) : x.grupo === 'trote' ? 'Trote' : /^otro/i.test(x.tipo || '') || !x.tipo ? NOMBRES[x.grupo] || 'Ejercicio' : x.tipo);
   function ritmo(x) {
     if (x.grupo !== 'trote' || !(x.km > 0.5) || !x.min) return '';
@@ -226,7 +240,7 @@
     return { cosas, sinLeer: otras.filter((x) => x.estado === 'sin leer').map((x) => x.que), completa: !!r, revisado: (r && r.revisado) || null, enlaces: (r && r.enlaces) || {} };
   }
 
-  const api = { porRevisar, semanaEntreno, puedeAnotarse, tipoDe, diaCorto, ultimoSaldo, division, claveDia, fechaCorta, textoPaso, fondos, cuentas, diasHasta, diasDe, textoDias, grupoProyecto, separarProyectos, plazos, plazosCercanos, proximos, pasosPasados, esEntreno, agenda, prioridades, nombreEntreno, ritmo, signoMovimiento };
+  const api = { deporteDe, tiposDe, tipoElegido, porRevisar, semanaEntreno, puedeAnotarse, tipoDe, diaCorto, ultimoSaldo, division, claveDia, fechaCorta, textoPaso, fondos, cuentas, diasHasta, diasDe, textoDias, grupoProyecto, separarProyectos, plazos, plazosCercanos, proximos, pasosPasados, esEntreno, agenda, prioridades, nombreEntreno, ritmo, signoMovimiento };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.OrbitaDatos = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -38,6 +38,7 @@ object Avisos {
         val detalle = listOfNotNull(JsonUtil.leerCampoString(linea, "tipo"), if (km > 0) "$km km".replace('.', ',') else null, "$min min").joinToString(", ")
         val abrir = Intent(context, CompletarActivity::class.java)
             .putExtra("huella", JsonUtil.leerCampoString(linea, "huella")).putExtra("detalle", detalle).putExtra("grupo", grupo)
+            .putExtra("tipo", JsonUtil.leerCampoString(linea, "tipo").orEmpty())
         mostrar(context, ID_ENTRENO, CANAL_ENTRENO, "Entrenos", NotificationManager.IMPORTANCE_DEFAULT, "¿Cómo te sentiste?", detalle,
             PendingIntent.getActivity(context, ID_ENTRENO, abrir, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
     }

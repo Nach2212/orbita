@@ -18,13 +18,16 @@ class CompletarActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val huella = intent.getStringExtra("huella") ?: return finish()
-        val grupo = intent.getStringExtra("grupo")?.takeIf { g -> GRUPOS.any { it.first == g } }
+        val grupo = intent.getStringExtra("grupo").orEmpty()
+        // un aviso que dejó la versión anterior no trae el tipo: es lo primero del detalle
+        val delReloj = intent.getStringExtra("tipo") ?: intent.getStringExtra("detalle").orEmpty().substringBefore(",")
+        val elegido = TipoEntreno.elegido(delReloj, grupo)
 
         Pantalla(this).run {
             titulo("¿Cómo te sentiste?")
             texto(intent.getStringExtra("detalle").orEmpty(), 15f, arriba = 4)
-            if (grupo == null) texto("El reloj no dijo qué fue. Calistenia va en «Calistenia o fuerza» y se anota así en Registro fisico.", arriba = 4)
-            val tipo = elegir("Tipo", GRUPOS, grupo)
+            if (elegido == null) texto("El reloj no dijo qué fue. Calistenia va en «Calistenia o fuerza» y se anota así en Registro fisico.", arriba = 4)
+            val tipo = elegir("Tipo", TipoEntreno.opciones(delReloj, grupo), elegido)
             val rpe = elegir("Esfuerzo, de 1 a 10", (1..10).map { "$it" to "$it" })
             val dolor = elegir("Dolor, de 0 a 10", (0..10).map { "$it" to "$it" })
             val zona = elegir("Dónde", ZONAS.map { it to it }, "Ninguna")
@@ -42,7 +45,8 @@ class CompletarActivity : AppCompatActivity() {
                     error.text = falta
                     return@accion
                 }
-                val datos = JsonUtil.objeto("huella" to huella, "grupo" to tipo(), "rpe" to rpe()!!.toInt(), "dolor" to dolor()!!.toInt(), "zona" to zona(), "notas" to notas.text.toString().trim())
+                val envio = TipoEntreno.envio(delReloj, tipo()!!, notas.text.toString().trim())
+                val datos = JsonUtil.objeto("huella" to huella, "grupo" to envio.grupo, "deporte" to envio.deporte.orEmpty(), "rpe" to rpe()!!.toInt(), "dolor" to dolor()!!.toInt(), "zona" to zona(), "notas" to envio.notas)
                 guardar.isEnabled = false
                 error.text = "Guardando…"
                 lifecycleScope.launch {
@@ -62,7 +66,6 @@ class CompletarActivity : AppCompatActivity() {
     }
 
     private companion object {
-        val GRUPOS = listOf("trote" to "Trote", "fuerza" to "Calistenia o fuerza", "cerro" to "Cerro", "movilidad" to "Movilidad", "cardio" to "Natación o bici")
         /** Mismas opciones del formulario (FORM_ZONAS en cerebro/Dia.gs). */
         val ZONAS = listOf("Ninguna", "Fascitis plantar / Pie", "Muñeca izquierda", "Lumbar (T12-L2)", "Fatiga muscular normal de entreno")
     }

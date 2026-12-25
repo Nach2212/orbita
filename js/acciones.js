@@ -118,12 +118,12 @@
     enviar: (x) => hacer('entreno_nuevo', { huella: 'app|' + e.inicio, inicio: new Date(e.inicio).toISOString(), tipo: D.tipoDe(e), min: Number(x.min), km: Number(String(x.km || 0).replace(',', '.')) || 0 }, 'Anotado. Abajo puedes decir cómo te sentiste', { abrir: (z) => entrenoHecho(e, z) }) });
   function completarEntreno(e, zonas) {
     if (!e) return;
-    const grupos = [['trote', 'Trote'], ['fuerza', 'Calistenia o fuerza'], ['cerro', 'Cerro'], ['movilidad', 'Movilidad'], ['cardio', 'Natación o bici']], sabe = grupos.some((g) => g[0] === e.grupo);
+    const tipos = D.tiposDe(e);
     U.formulario({ titulo: '¿Cómo te sentiste?', nota: [D.nombreEntreno(e), e.km ? String(e.km).replace('.', ',') + ' km' : '', e.min ? e.min + ' min' : ''].filter(Boolean).join(', '), si: 'Registrar',
-      campos: [{ id: 'grupo', nombre: 'Tipo', opciones: sabe ? grupos : [['', 'Elige uno']].concat(grupos), valor: sabe ? e.grupo : '' }, { id: 'rpe', nombre: 'Esfuerzo, de 1 a 10', opciones: numeros(1, 10), valor: '' }, { id: 'dolor', nombre: 'Dolor, de 0 a 10', opciones: numeros(0, 10), valor: '' },
+      campos: [{ id: 'grupo', nombre: 'Tipo', opciones: tipos.opciones, valor: tipos.elegido }, { id: 'rpe', nombre: 'Esfuerzo, de 1 a 10', opciones: numeros(1, 10), valor: '' }, { id: 'dolor', nombre: 'Dolor, de 0 a 10', opciones: numeros(0, 10), valor: '' },
         { id: 'zona', nombre: 'Dónde', opciones: (zonas || ['Ninguna']).map((z) => [z, z]), valor: 'Ninguna', si: (x) => Number(x.dolor) > 0 }, { id: 'notas', nombre: 'Notas (opcional)' }, { id: 'guardia', nombre: 'Semana de guardia', casilla: true }],
       validar: (x) => (!x.grupo ? 'Elige qué tipo de entreno fue.' : !x.rpe ? 'Elige el esfuerzo.' : x.dolor === '' ? 'Elige el dolor (0 si no hubo).' : ''),
-      enviar: (x) => hacer('entreno_completar', { ...x, huella: e.huella }, 'Entreno registrado') });
+      enviar: (x) => hacer('entreno_completar', { ...x, ...D.tipoElegido(e, x.grupo, x.notas), huella: e.huella }, 'Entreno registrado') });
   }
 
   // El cerebro mira todo de nuevo. No cambia nada tuyo.
