@@ -119,8 +119,9 @@
   }
 
   // ---------- cambios: cada uno lleva su número, así un reintento por mala señal no lo repite ----------
-  async function accion(nombre, datos) {
-    const pedido = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
+  // El número se puede reusar en "Reintentar": si el primer intento sí alcanzó a guardarse, el cerebro responde lo mismo sin repetirlo.
+  const nuevoPedido = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
+  async function accion(nombre, datos, pedido = nuevoPedido()) {
     try { return await llamar(nombre, { datos, pedido }); }
     catch (e) {
       if (e.codigo === 'accion_desconocida') throw new Error('El cerebro publicado todavía no sabe hacer esto.');
@@ -130,14 +131,15 @@
   }
 
   // ---------- datos con memoria: abre al tiro con lo último guardado ----------
-  async function todo(alLlegar) {
-    const guardado = leer(K_CACHE + 'todo');
-    // lo guardado puede ser de una versión anterior: si no se puede mostrar, igual se piden los datos nuevos
-    if (guardado) try { alLlegar(guardado, { desdeMemoria: true }); } catch (e) { borrar(K_CACHE + 'todo'); console.error(e); }
-    const nuevo = await llamar('todo');
-    guardar(K_CACHE + 'todo', nuevo);
-    alLlegar(nuevo, { desdeMemoria: false });
-    return nuevo;
+  // pedidoEn dice de cuándo son. Lo guardado se muestra solo al abrir: repintarlo después de cada cambio hacía ver datos viejos.
+  function memoria() { const g = leer(K_CACHE + 'todo'); return g && g.ok ? { datos: g, pedidoEn: g._pedidoEn || g.ahora || 0 } : null; }
+  function recordar(datos, pedidoEn) { guardar(K_CACHE + 'todo', { ...datos, _pedidoEn: pedidoEn }); }
+  // partes: solo eso (el cerebro anterior no lo conoce y manda todo). fresco: que relea las planillas.
+  async function todo({ partes, fresco } = {}) {
+    const pedidoEn = Date.now(), extra = {};
+    if (partes) extra.partes = partes;
+    if (fresco) extra.fresco = true;
+    return { datos: await llamar('todo', extra), pedidoEn };
   }
 
   window.OrbitaAPI = {
@@ -146,10 +148,15 @@
     tokenVigente,
     prepararGoogle,
     alEntrar(fn) { avisarEntrada = fn; },
-    hayMemoria: () => !!leer(K_CACHE + 'todo'),
+    hayMemoria: () => !!memoria(),
+    memoria,
+    recordar,
+    olvidarMemoria: () => borrar(K_CACHE + 'todo'),
     llamar,
     accion,
+    nuevoPedido,
     todo,
+    revisados() { try { return NATIVO && NATIVO.revisados ? JSON.parse(NATIVO.revisados()) : []; } catch (e) { return []; } },
     salir() { borrar(K_TOKEN); Object.keys(localStorage).filter((k) => k.startsWith(K_CACHE)).forEach(borrar); if (window.google) google.accounts.id.disableAutoSelect(); },
     orden: (aparato, orden) => llamar('orden', { aparato, orden }),
   };

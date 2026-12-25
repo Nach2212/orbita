@@ -11,9 +11,19 @@
   // Con fecha se recalcula aquí (los datos guardados pueden ser de ayer); si no viene, sirve lo que mandó el cerebro.
   const diasDe = (x, ahora) => (x && x.fecha ? diasHasta(x.fecha, ahora) : x && x.dias != null ? x.dias : null);
 
+  const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const fechaCorta = (ms) => { const [, m, d] = claveDia(ms).split('-'); return Number(d) + ' ' + MES[m - 1]; };   // "12 nov"
+  // Nada "vence" en un proyecto activo: lo que pasó es que un paso tenía fecha y ya pasó.
+  function textoPaso(p, ahora) {
+    const n = diasDe(p, ahora);
+    if (n == null) return '';
+    if (n < 0) return p.fecha ? 'Lo tenías para el ' + fechaCorta(p.fecha) : 'Lo tenías para hace ' + -n + (n === -1 ? ' día' : ' días');
+    return n === 0 ? 'Para hoy' : n === 1 ? 'Para mañana' : p.fecha ? 'Para el ' + fechaCorta(p.fecha) + ', ' + textoDias(n) : 'Para ' + textoDias(n);
+  }
+
   function textoDias(dias) {
     if (dias == null) return '';
-    if (dias < 0) return dias === -1 ? 'venció ayer' : 'venció hace ' + -dias + ' días';
+    if (dias < 0) return dias === -1 ? 'ayer' : 'hace ' + -dias + ' días';
     return dias === 0 ? 'hoy' : dias === 1 ? 'mañana' : 'en ' + dias + ' días';
   }
 
@@ -45,11 +55,11 @@
     if (!p || !p.ok) return [];
     const pasos = separarProyectos(p, ahora).activos
       .filter((x) => x.paso && x.paso.origen !== 'fondo' && diasDe(x.paso, ahora) != null)
-      .map((x) => ({ texto: x.paso.texto, detalle: x.nombre, dias: diasDe(x.paso, ahora), enlace: x.paso.enlace, accion: x.paso.texto }));
-    const fondos = (p.fondos || [])
+      .map((x) => ({ texto: x.paso.texto, detalle: x.nombre, dias: diasDe(x.paso, ahora), fecha: x.paso.fecha, propio: true, enlace: x.paso.enlace, accion: x.paso.texto }));
+    const fs = (p.fondosTodos || p.fondos || [])
       .map((f) => ({ texto: f.organismo, detalle: [f.linea, f.proyecto].filter(Boolean).join(', '), dias: diasDe(f, ahora), enlace: f.enlace, accion: 'Postular a ' + f.organismo }))
       .filter((f) => f.dias != null && f.dias >= 0);
-    return pasos.concat(fondos).sort((a, b) => a.dias - b.dias);
+    return pasos.concat(fs).sort((a, b) => a.dias - b.dias);
   }
   // En Hoy: lo de las próximas dos semanas (máx. 4). Si no hay nada tan cerca, al menos el siguiente.
   function plazosCercanos(p, ahora) {
@@ -58,7 +68,8 @@
   }
 
   const proximos = (p, ahora) => plazos(p, ahora).filter((x) => x.dias >= 0);
-  const vencidos = (p, ahora) => plazos(p, ahora).filter((x) => x.dias < 0);
+  // Pasos propios cuya fecha ya pasó: no son plazos perdidos, solo piden fecha nueva.
+  const pasosPasados = (p, ahora) => plazos(p, ahora).filter((x) => x.dias < 0);
 
   // ---------- agenda ----------
   const ENTRENO = /\bentren|\btrot(e|ar)|\brunning|\bcorrer\b|calisten|\bgym\b|gimnasio|\bpesas\b|handstand|\bnataci|\bnad(o|ar)\b|\bpiscina|\bciclismo|\bbici(cleta)?\b|\btriatl/i;
@@ -89,7 +100,7 @@
         : { texto: entreno.titulo, motivo: 'Es el entreno de hoy en tu calendario.' });
     }
     const plazo = plazos(d.proyectos, ahora)[0];
-    if (plazo) lista.push({ texto: plazo.accion, motivo: [plazo.detalle, textoDias(plazo.dias)].filter(Boolean).join(', ') });
+    if (plazo) lista.push({ texto: plazo.accion, motivo: [plazo.detalle, plazo.propio ? textoPaso(plazo, ahora).replace(/^./, (c) => c.toLowerCase()) : 'cierra ' + textoDias(plazo.dias)].filter(Boolean).join(', ') });
     const evento = hoy.find((e) => e !== entreno && !e.todoElDia && e.inicio > ahora) || hoy.find((e) => e !== entreno && e.todoElDia);
     if (evento) lista.push({ texto: evento.titulo, motivo: 'Lo siguiente en tu calendario.' });
     return { planB: true, por: '', lista };
@@ -107,7 +118,23 @@
   // Un traspaso entre cuentas propias no es gasto ni ingreso.
   const signoMovimiento = (tipo) => (tipo === 'ingreso' ? '+' : tipo === 'gasto' ? '−' : '');
 
-  const api = { claveDia, diasHasta, diasDe, textoDias, grupoProyecto, separarProyectos, plazos, plazosCercanos, proximos, vencidos, esEntreno, agenda, prioridades, nombreEntreno, ritmo, signoMovimiento };
+  // ---------- fondos ----------
+  // El cerebro nuevo manda todos (fondosTodos) y los que dijiste que no (fondosFuera); el anterior, solo los 8 más cercanos.
+  function fondos(p, ahora) {
+    const abiertos = (p.fondosTodos || p.fondos || []).filter((f) => { const n = diasDe(f, ahora); return n != null && n >= 0; });
+    return { elegidos: abiertos.filter((f) => f.elegido), porDecidir: abiertos.filter((f) => !f.elegido), fuera: p.fondosFuera || [] };
+  }
+
+  // ---------- cuentas ----------
+  const BANCO = { basico: 'Mercado Pago', ahorro: 'Mercado Pago', ocio: 'BICE' };
+  const sinTildes = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  function cuentas(f) {
+    const xs = ((f && f.cuentas) || []).map((c) => ({ ...c, banco: c.banco || BANCO[sinTildes(c.nombre)] || '' }));
+    const fechas = xs.map((c) => c.fecha).filter(Boolean);
+    return { lista: xs, total: xs.reduce((a, c) => a + (Number(c.saldo) || 0), 0), fecha: fechas.length === xs.length && fechas.length ? Math.min(...fechas) : null };
+  }
+
+  const api = { claveDia, fechaCorta, textoPaso, fondos, cuentas, diasHasta, diasDe, textoDias, grupoProyecto, separarProyectos, plazos, plazosCercanos, proximos, pasosPasados, esEntreno, agenda, prioridades, nombreEntreno, ritmo, signoMovimiento };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.OrbitaDatos = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -101,8 +101,8 @@
   }
 
   // Usado contra el tope. Si te pasas, la escala crece y el exceso se ve aparte.
-  function medidor(g, avance) {
-    const max = Math.max(g.tope, g.usado) || 1, dentro = Math.min(g.usado, g.tope), exceso = Math.max(0, g.usado - g.tope), alta = !exceso && g.tope > 0 && g.usado / g.tope >= 0.8;
+  function medidor(g, avance, neutro) {
+    const max = Math.max(g.tope, g.usado) || 1, dentro = Math.min(g.usado, g.tope), exceso = Math.max(0, g.usado - g.tope), alta = !neutro && !exceso && g.tope > 0 && g.usado / g.tope >= 0.8;
     return `<div class="medidor ${alta ? 'alta' : ''}" role="img" aria-label="${U.esc(g.nombre)}: ${U.plata(g.usado)} de ${U.plata(g.tope)}">
       <i class="crece" style="width:${dentro / max * 100}%"></i>${exceso ? `<i class="exceso crece" style="width:${exceso / max * 100}%"></i>` : ''}${avance == null ? '' : `<span style="left:${avance * g.tope / max * 100}%"></span>`}</div>`;
   }

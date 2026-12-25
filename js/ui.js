@@ -226,8 +226,14 @@
     }
     clearTimeout(tt); tt = setTimeout(() => { el.classList.remove('visible'); el.textContent = ''; }, boton ? 8000 : 3200);
   }
-  // Formulario en el diálogo. No se cierra hasta que el cerebro diga que quedó: si algo falla, lo escrito sigue ahí.
-  function formulario({ titulo, nota, campos, si, otra, enviar, alOtra }) {
+  // Lo que se agrega a una fila mientras se guarda o si no se guardó (js/cambios.js).
+  const atributosCambio = (x) => (x._cambio ? ` data-cambio="${esc(x._cambio)}"` : '') + (x._guardando ? ' class="guardando" aria-busy="true"' : '');
+  const estadoCambio = (x) => (x._guardando ? `<small class="aviso-guardar">${esc(x._guardando)}</small>`
+    : x._error ? `<small class="lv-crit">No se guardó. ${esc(x._error)}</small><span class="opciones"><button class="enlace" data-falla="reintentar">Reintentar</button><button class="enlace tenue" data-falla="quitar">Cerrar</button></span>` : '');
+
+  // Formulario en el diálogo. Lo que falta se dice aquí mismo; al guardar se cierra al tiro y el cambio se ve en la pantalla.
+  // Si el cerebro no lo acepta, la fila lo dice y "Reintentar" lo vuelve a abrir con lo escrito.
+  function formulario({ titulo, nota, campos, si, otra, enviar, alOtra, validar }) {
     const d = document.getElementById('dialogo');
     const campo = (c) => {
       const id = 'f-' + c.id, v = c.valor == null ? '' : c.valor;
@@ -238,17 +244,13 @@
     };
     d.innerHTML = `<form><h2>${esc(titulo)}</h2>${nota ? `<p>${esc(nota)}</p>` : ''}${campos.map(campo).join('')}<p class="lv-crit" role="alert"></p>
       <div class="botones"><button type="button" class="btn" data-no>Cancelar</button>${otra ? `<button type="button" class="btn" data-otra>${esc(otra)}</button>` : ''}<button class="btn primario">${esc(si)}</button></div></form>`;
-    const f = d.querySelector('form'), error = f.querySelector('[role=alert]'), botones = [...f.querySelectorAll('button')];
+    const f = d.querySelector('form'), error = f.querySelector('[role=alert]');
     const leer = () => Object.fromEntries(campos.map((c) => { const el = f.querySelector('#f-' + c.id); return [c.id, c.casilla ? el.checked : c.numero ? el.value.replace(/[^\d]/g, '') : el.value.trim()]; }));
     const mostrar = () => { const x = leer(); campos.forEach((c) => { if (c.si) f.querySelector(`[data-campo="${c.id}"]`).hidden = !c.si(x); }); };
-    const correr = async (fn) => {
-      botones.forEach((b) => { b.disabled = true; }); error.textContent = '';
-      try { await fn(); d.close(); } catch (e) { error.textContent = e.message; } finally { botones.forEach((b) => { b.disabled = false; }); }
-    };
-    f.onchange = mostrar; mostrar();
-    f.onsubmit = (e) => { e.preventDefault(); correr(() => enviar(leer())); };
+    f.onchange = f.oninput = mostrar; mostrar();
+    f.onsubmit = (e) => { e.preventDefault(); const x = leer(), falta = validar ? validar(x) : ''; if (falta) { error.textContent = falta; return; } d.close(); enviar(x); };
     f.querySelector('[data-no]').onclick = () => d.close();
-    if (otra) f.querySelector('[data-otra]').onclick = () => correr(alOtra);
+    if (otra) f.querySelector('[data-otra]').onclick = () => { d.close(); alOtra(); };
     d.onclose = null; d.showModal();
   }
   function confirmar(titulo, html, si = 'Sí', no = 'Cancelar') {
@@ -262,5 +264,5 @@
     });
   }
 
-  window.OrbitaUI = { esc, hora, fechaLarga, hace, dentroDe, mismoDia, nivelDe, DESCONECTADO_MS, estadoAparato, plata, urgencia, enlace, falta, kpler, iconoClima, textoClima, consejoRopa, grafico, toast, confirmar, formulario };
+  window.OrbitaUI = { esc, hora, fechaLarga, hace, dentroDe, mismoDia, nivelDe, DESCONECTADO_MS, estadoAparato, plata, urgencia, enlace, falta, kpler, iconoClima, textoClima, consejoRopa, grafico, toast, confirmar, formulario, atributosCambio, estadoCambio };
 })();

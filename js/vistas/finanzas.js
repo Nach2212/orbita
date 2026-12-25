@@ -1,19 +1,43 @@
-// ÓRBITA · Finanzas: avisos del banco por revisar, cuánto queda, presupuesto, cobros y últimos movimientos.
-// Primero los gráficos del mes; las cuentas quedan plegadas.
+// ÓRBITA · Finanzas: avisos del banco por revisar, cuánto hay en cada cuenta, el mes, cobros y últimos movimientos.
+// Tu plata (cuentas) y tus topes (presupuesto) van separados: un tope no es plata que tengas.
 (function () {
   const U = window.OrbitaUI, D = window.OrbitaDatos, A = window.OrbitaAcciones, G = window.OrbitaGraficos;
 
-  function grupo(g, avance) {
-    const queda = g.tope - g.usado, semana = g.topeSemana ? Math.min(g.topeSemana - g.usadoSemana, Math.max(queda, 0)) : null;
-    return `<li><div class="grupo-cab"><b>${U.esc(g.nombre)}</b><span class="${queda < 0 ? 'lv-crit' : ''}">${queda < 0 ? 'te pasaste ' + U.plata(-queda) : 'quedan <b>' + U.plata(queda) + '</b>'}</span></div>
-      ${G.medidor(g, avance)}
-      <p class="sub">${U.plata(g.usado)} de ${U.plata(g.tope)}${semana == null ? '' : semana < 0 ? `<span class="lv-warn">${U.plata(-semana)} sobre la semana</span>` : `<span>${U.plata(semana)} para esta semana</span>`}</p></li>`;
+  // ---------- cuánto hay en cada cuenta ----------
+  function cuentas(f, puede) {
+    const c = D.cuentas(f); if (!c.lista.length) return '';
+    const nota = c.fecha ? `Anotado el ${D.fechaCorta(c.fecha)}. No baja solo cuando gastas.` : 'Son los saldos que escribiste en tu planilla. No bajan solos cuando gastas.';
+    return `<section class="sec cuentas"${U.atributosCambio(f).replace(' class="guardando"', '')}><h2>Cuánto tienes</h2><p class="cifra">${U.plata(c.total)}</p>
+      <ul class="filas cortas">${c.lista.map((x) => `<li><span class="que">${U.esc(x.nombre)}${x.banco ? `<small>${U.esc(x.banco)}</small>` : ''}</span><b class="monto">${U.plata(x.saldo)}</b></li>`).join('')}</ul>
+      ${U.estadoCambio(f)}<p class="pie">${nota}${puede ? '' : ' Para corregirlos, cambia Saldo Actual en la hoja Dashboard.'}</p>
+      ${puede && !f._guardando ? '<p><button class="enlace" data-a="saldos">Corregir saldos</button></p>' : ''}</section>`;
+  }
+
+  // ---------- presupuesto: topes que se puso él, en palabras ----------
+  function grupo(g, conIngresos) {
+    const pasado = g.usado - g.tope, dice = !g.tope ? `Gastaste ${U.plata(g.usado)}. No tiene tope.` : !g.usado ? `Nada gastado. Tu tope es ${U.plata(g.tope)}.`
+      : `Gastaste ${U.plata(g.usado)} y tu tope es ${U.plata(g.tope)}.${conIngresos && pasado > 0 ? ` Son ${U.plata(pasado)} más.` : ''}`;
+    // sin ingresos anotados el tope no dice mucho: queda solo la frase, sin barra en rojo
+    const dibujo = conIngresos && g.tope && g.usado ? G.medidor(g) : '';
+    return `<li><b>${U.esc(g.nombre)}</b>${dibujo}<p class="sub">${dice}</p></li>`;
+  }
+  function presupuesto(f) {
+    const gs = (f.grupos || []).filter((g) => g.tope || g.usado); if (!gs.length) return '';
+    return `<section class="sec p-lila"><h2>Presupuesto</h2><p class="sub">Cuánto te propusiste gastar como máximo al mes. No es plata que tengas en una cuenta.</p>
+      <ul class="grupos">${gs.map((g) => grupo(g, f.ingresos > 0)).join('')}</ul></section>`;
+  }
+
+  function mes(f, debes) {
+    const nombre = String(f.mes || '').split(' ')[0].toLowerCase(), entro = f.ingresos > 0
+      ? `Entraron ${U.plata(f.ingresos)}: ${f.saldo >= 0 ? 'te sobran ' + U.plata(f.saldo) : 'gastaste ' + U.plata(-f.saldo) + ' más de lo que entró'}.` : `No hay ingresos anotados en ${U.esc(nombre)}.`;
+    return `<section class="sec saldo"><h2>Gastaste en ${U.esc(nombre)}</h2><p class="cifra">${U.plata(f.gastos)}</p><p class="sub">${entro}</p>
+      ${debes ? `<p class="sub">Sacaste ${U.plata(debes)} de Mercado Pago hacia BICE y todavía no vuelven.</p>` : ''}${G.acumulado({ ...f, grupos: [] })}</section>`;
   }
 
   function movimiento(m) {
     const f = m.fecha ? new Date(m.fecha) : null, signo = D.signoMovimiento(m.tipo);
-    return `<li><span class="cuando">${f ? f.getDate() + '/' + (f.getMonth() + 1) : ''}</span>
-      <span class="que">${U.esc(m.desc || m.categoria)}<small>${signo ? U.esc(m.categoria) : 'Entre tus cuentas'}</small></span>
+    return `<li${U.atributosCambio(m)}><span class="cuando">${f ? f.getDate() + '/' + (f.getMonth() + 1) : ''}</span>
+      <span class="que">${U.esc(m.desc || m.categoria)}<small>${signo ? U.esc(m.categoria) : 'Entre tus cuentas'}</small>${U.estadoCambio(m)}</span>
       <b class="monto ${m.tipo === 'ingreso' ? 'lv-ok' : ''}">${signo}${U.plata(m.monto)}</b></li>`;
   }
 
@@ -24,42 +48,40 @@
     const que = interno ? 'De ' + CUENTA[m.cuenta_origen] + ' a ' + CUENTA[m.cuenta_destino] : m.comercio || (m.estado === 'sin_clasificar' ? 'Sin clasificar' : 'Sin detalle');
     const detalle = medias ? 'Quedó a medias: revisa si ya está en tu planilla' : m.estado === 'sin_clasificar' ? m.texto : interno ? 'Entre tus cuentas' : [CUENTA[m.cuenta], m.categoria].filter(Boolean).join(', ');
     const listo = !medias && m.monto && (interno || (m.tipo && m.categoria));
-    return `<li data-huella="${U.esc(m.huella)}"><span class="cuando">${f.getDate()}/${f.getMonth() + 1}</span><span class="que">${U.esc(que)}<small>${U.esc(detalle)}</small></span>
+    return `<li data-huella="${U.esc(m.huella)}"${U.atributosCambio(m)}><span class="cuando">${f.getDate()}/${f.getMonth() + 1}</span><span class="que">${U.esc(que)}<small>${U.esc(detalle)}</small></span>
       <b class="monto ${m.tipo === 'ingreso' ? 'lv-ok' : ''}">${m.monto ? D.signoMovimiento(m.tipo) + U.plata(m.monto) : ''}</b>
-      ${medias ? '' : `<span class="opciones">${listo ? '<button class="enlace" data-a="confirmar">Confirmar</button>' : ''}<button class="enlace" data-a="revisar">${listo ? 'Cambiar' : 'Completar'}</button><button class="enlace tenue" data-a="descartar">Descartar</button></span>`}</li>`;
+      ${m._guardando || m._error ? U.estadoCambio(m) : medias ? '' : `<span class="opciones">${listo ? '<button class="enlace" data-a="confirmar">Confirmar</button>' : ''}<button class="enlace" data-a="revisar">${listo ? 'Cambiar' : 'Completar'}</button><button class="enlace tenue" data-a="descartar">Descartar</button></span>`}</li>`;
   }
   function bandeja(b) {
     if (!b) return '';
     if (!b.ok) return U.falta('Avisos del banco', b.falta);
     const n = b.total || b.pendientes.length;
     return `<section class="sec p-ambar ${n ? 'revisar' : ''}"><h2>Por revisar${n ? `<span class="dato">${n} ${n === 1 ? 'aviso' : 'avisos'}</span>` : ''}</h2>${b.pendientes.length ? `<ul class="filas cortas">${b.pendientes.map(porRevisar).join('')}</ul>${b.total > b.pendientes.length ? `<p class="pie">Y ${b.total - b.pendientes.length} más.</p>` : ''}` : '<p class="vacio">No hay avisos del banco pendientes.</p>'}
-      <p><button class="enlace" data-a="anotar">Anotar un movimiento a mano</button></p></section>`;
+      </section>`;
   }
   function cobros(c) {
     if (!c) return '';
     if (!c.ok) return U.falta('Cobros', c.falta);
     return `<section class="sec p-ambar"><h2>Te deben${c.total ? `<span class="dato">${U.plata(c.total)}</span>` : ''}</h2>${c.pendientes.length ? `<ul class="filas cortas">${c.pendientes.map((x) => { const dias = x.fecha ? -D.diasHasta(x.fecha) : 0;
-      return `<li data-cobro="${U.esc(x.id)}"><span class="que">${U.esc(x.quien || x.descripcion)}<small>${U.esc([x.quien && x.descripcion !== x.quien ? x.descripcion : '', x.proyecto].filter(Boolean).join(', '))}${dias > 0 ? `<span class="${dias > 30 ? 'lv-warn' : ''}"> hace ${dias} ${dias === 1 ? 'día' : 'días'}</span>` : ''}</small>
-        <span class="opciones"><button class="enlace" data-a="pagado">Ya me pagó</button></span></span><b class="monto">${U.plata(x.monto)}</b></li>`; }).join('')}</ul>` : '<p class="vacio">Nadie te debe nada.</p>'}
+      return `<li data-cobro="${U.esc(x.id)}"${U.atributosCambio(x)}><span class="que">${U.esc(x.quien || x.descripcion)}<small>${U.esc([x.quien && x.descripcion !== x.quien ? x.descripcion : '', x.proyecto].filter(Boolean).join(', '))}${dias > 0 ? `<span class="${dias > 30 ? 'lv-warn' : ''}"> hace ${dias} ${dias === 1 ? 'día' : 'días'}</span>` : ''}</small>
+        ${x._guardando || x._error ? U.estadoCambio(x) : '<span class="opciones"><button class="enlace" data-a="pagado">Ya me pagó</button></span>'}</span><b class="monto">${U.plata(x.monto)}</b></li>`; }).join('')}</ul>` : '<p class="vacio">Nadie te debe nada.</p>'}
       <p><button class="enlace" data-a="cobro">Nuevo cobro</button></p></section>`;
   }
   function escuchar(v, d) {
     const b = d.movimientos || {}, cats = b.categorias || [];
     v.onclick = (e) => {
+      if (A.tocarFalla(e)) return;
       const el = e.target.closest('[data-a]'); if (!el) return;
       const a = el.dataset.a, fila = el.closest('[data-huella]'), m = fila && b.pendientes.find((x) => x.huella === fila.dataset.huella);
-      if (a === 'anotar') return A.anotar(cats);
-      if (a === 'cobro') return A.cobroNuevo();
-      if (a === 'revisar') return A.revisar(m, cats);
-      el.disabled = true;
-      const fin = () => { el.disabled = false; };
-      if (a === 'confirmar') A.tocar('mov_confirmar', { huella: m.huella }, 'Anotado en tu mes').then(fin);
-      if (a === 'descartar') A.tocar('mov_descartar', { huella: m.huella }, 'Descartado').then(fin);
-      if (a === 'pagado') A.tocar('cobro_pagado', { id: el.closest('[data-cobro]').dataset.cobro }, 'Cobro pagado').then(fin);
+      if (a === 'anotar') A.anotar(cats);
+      if (a === 'cobro') A.cobroNuevo();
+      if (a === 'saldos') A.saldos(D.cuentas(d.finanzas).lista);
+      if (a === 'revisar') A.revisar(m, cats);
+      if (a === 'confirmar') A.tocar('mov_confirmar', { huella: m.huella }, 'Anotado en tu mes');
+      if (a === 'descartar') A.tocar('mov_descartar', { huella: m.huella }, 'Descartado');
+      if (a === 'pagado') A.tocar('cobro_pagado', { id: el.closest('[data-cobro]').dataset.cobro }, 'Cobro pagado');
     };
   }
-
-  const plegable = (id, titulo, cuerpo) => `<details data-plegable="${id}"><summary>${titulo}</summary>${cuerpo}</details>`;
 
   window.OrbitaVistas = window.OrbitaVistas || {};
   window.OrbitaVistas.finanzas = function (v, d) {
@@ -67,20 +89,16 @@
     escuchar(v, d);
     if (!f || !f.ok) { v.innerHTML = `<header class="titulo"><h1>Finanzas</h1></header>${bandeja(d.movimientos)}${U.falta('Tus finanzas necesitan algo', f && f.falta)}${cobros(d.cobros)}`; return; }
     const debes = d.movimientos && d.movimientos.debes;
-    const total = f.gastos || 1, { grupos = [], ultimos = [], categorias = [], historia = [], cuentas = [] } = f;
+    const total = f.gastos || 1, { ultimos = [], categorias = [], historia = [] } = f, puede = (d.puede || []).includes('cuentas_saldo');
     v.innerHTML = `<header class="titulo"><h1>Finanzas</h1><p>${U.esc(f.mes)}, día ${f.dia} de ${f.diasMes}</p></header>
-      ${bandeja(d.movimientos)}
-      <div class="dos"><section class="sec saldo"><h2>Te queda del mes</h2><p class="cifra ${f.saldo < 0 ? 'lv-crit' : ''}">${U.plata(f.saldo)}</p>
-        <p class="sub">Entró ${U.plata(f.ingresos)} y gastaste ${U.plata(f.gastos)}. ${f.ingresos > 0 ? `Ahorro ${Math.round(f.ahorro * 100)}%, meta 20%.` : ''}</p>${debes ? `<p class="sub lv-warn">Te debes ${U.plata(debes)}: lo sacaste del ahorro y aún no lo devuelves.</p>` : ''}
-        ${G.acumulado(f)}</section>
-      <section class="sec p-lila"><h2>Presupuesto</h2><ul class="grupos">${grupos.map((g) => grupo(g, f.dia / f.diasMes)).join('')}</ul><p class="pie">La raya blanca marca en qué parte del mes vas. Lo rojo es lo que te pasaste.</p></section></div>
+      ${d.movimientos && (!d.movimientos.ok || d.movimientos.pendientes.length) ? bandeja(d.movimientos) : ''}
+      <div class="dos">${cuentas(f, puede)}${mes(f, debes)}</div>
       ${categorias.length ? `<section class="sec p-rosa"><h2>En qué se fue<span class="dato">${U.plata(f.gastos)}</span></h2>${G.barras(categorias.slice(0, 7), total)}</section>` : ''}
       <div class="dos">${cobros(d.cobros)}
-        <section class="sec p-gris"><h2>Últimos movimientos</h2>${ultimos.length ? `<ul class="filas cortas">${ultimos.map(movimiento).join('')}</ul>` : '<p class="vacio">Sin movimientos este mes.</p>'}</section>
+        <section class="sec p-gris"><h2>Últimos movimientos</h2>${ultimos.length ? `<ul class="filas cortas">${ultimos.slice(0, 5).map(movimiento).join('')}</ul>` : '<p class="vacio">Sin movimientos este mes.</p>'}
+          ${d.movimientos && d.movimientos.ok ? '<p><button class="enlace" data-a="anotar">Anotar un movimiento a mano</button></p>' : ''}</section>
       </div>
-      ${historia.length > 1 ? `<section class="sec angosta"><h2>Mes a mes</h2>${G.meses(historia)}</section>` : ''}
-      <div class="plegables">
-        ${cuentas.length ? plegable('cuentas', 'Cuentas', `<table class="tabla"><tbody>${cuentas.map((c) => `<tr><td>${U.esc(c.nombre)}</td><td>${U.plata(c.saldo)}</td></tr>`).join('')}</tbody></table>`) : ''}
-      </div>`;
+      ${presupuesto(f)}
+      ${historia.length > 1 ? `<section class="sec angosta"><h2>Mes a mes</h2>${G.meses(historia)}</section>` : ''}`;
   };
 })();

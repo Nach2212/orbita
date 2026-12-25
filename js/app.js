@@ -1,6 +1,6 @@
 // ÓRBITA · la app: arranque, navegación y refresco. Cada pantalla vive en js/vistas/.
 (function () {
-  const C = window.ORBITA_CONFIG, API = window.OrbitaAPI, U = window.OrbitaUI, V = window.OrbitaVistas, A = window.OrbitaAcciones;
+  const C = window.ORBITA_CONFIG, API = window.OrbitaAPI, U = window.OrbitaUI, V = window.OrbitaVistas, A = window.OrbitaAcciones, K = window.OrbitaCambios;
   const $ = (s, el = document) => el.querySelector(s);
   const params = new URLSearchParams(location.search);
   const desdeNfc = params.get('nfc');
@@ -23,7 +23,11 @@
   ];
   const activos = () => MODULOS.filter((m) => (typeof m.activo === 'function' ? m.activo() : m.activo));
 
-  let datos = null, ultimaOk = 0, cargando = false, otraVez = false, ultimoError = '';
+  // crudo = lo último que mandó el cerebro; datos = eso más los cambios que todavía no trae (js/cambios.js)
+  let crudo = null, datos = null, pedidoEn = 0, ultimaOk = 0, cargando = false, otraVez = null, ultimoError = '';
+  const LO_QUE_CAMBIA = ['finanzas', 'movimientos', 'cobros', 'proyectos', 'deporte', 'cambios'];
+  const armar = () => { datos = crudo && K.aplicar(K.sinRevisados(crudo, API.revisados(), pedidoEn)); };
+  function repintar() { armar(); pintar(); pintarSync(); }
 
   // ---------- arranque ----------
   async function iniciar() {
@@ -63,11 +67,15 @@
     pintarNav();
     window.addEventListener('hashchange', () => { pintarNav(); entrar(); $('#vista').focus({ preventScroll: true }); window.scrollTo(0, 0); });
     $('#refrescar').onclick = () => refrescar(true);
-    A.alCambiar(() => refrescar());
-    document.addEventListener('visibilitychange', () => { if (Date.now() - ultimaOk > 30e3) refrescarSolo(); });
+    A.alCambiar({ datos: () => datos, repintar, guardado: () => { if (crudo) API.recordar(K.aplicar(crudo, { soloFirmes: true }), pedidoEn); refrescar(false, true); } });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && datos) repintar(); if (Date.now() - ultimaOk > 30e3) refrescarSolo(); });
     setInterval(refrescarSolo, C.REFRESCO_SEG * 1000);
     setInterval(pintarSync, 30e3);
-    pintar();
+    const m = API.memoria();
+    if (m) {   // lo guardado puede ser de una versión anterior: si no se puede mostrar, igual se piden los datos nuevos
+      try { crudo = m.datos; pedidoEn = m.pedidoEn; armar(); pintarNav(); entrar(); } catch (e) { API.olvidarMemoria(); crudo = datos = null; console.error(e); }
+    }
+    if (!datos) pintar();
     refrescar();
   }
 
@@ -110,12 +118,21 @@
   // refresco automático: solo con la app a la vista (ni en segundo plano ni en la pantalla de login)
   function refrescarSolo() { if (!document.hidden && !$('#app').hidden) refrescar(); }
 
-  async function refrescar(manual) {
-    if (cargando) { otraVez = true; return; }
-    cargando = true; $('#refrescar').classList.add('girando');
+  // porCambio: después de guardar algo se piden solo las partes que pudieron cambiar.
+  async function refrescar(manual, porCambio) {
+    if (cargando) { otraVez = { porCambio: !!porCambio && (!otraVez || otraVez.porCambio) }; return; }
+    cargando = true; $('#refrescar').classList.add('girando'); pintarSync();
     try {
-      await API.todo((d) => { const primera = !datos; datos = d; pintarNav(); if (primera) entrar(); else pintar(); });
-      ultimaOk = Date.now(); ultimoError = '';
+      const r = await API.todo({ partes: porCambio && crudo ? LO_QUE_CAMBIA : null, fresco: manual });
+      if (crudo && K.solapa(r.pedidoEn)) { if (!K.guardando() && !otraVez) otraVez = { porCambio: true }; }
+      else {
+        const primera = !datos;
+        crudo = { ...(crudo || {}), ...r.datos }; pedidoEn = r.pedidoEn;
+        K.llego(crudo, pedidoEn); armar(); API.recordar(K.aplicar(crudo, { soloFirmes: true }), pedidoEn);
+        pintarNav(); if (primera) entrar(); else pintar();
+        ultimaOk = Date.now();
+      }
+      ultimoError = '';
       if (manual) U.toast('Actualizado');
     } catch (e) {
       if (e.codigo === 'sin_login' || e.codigo === 'sin_acceso') { return mostrarLogin(e.codigo === 'sin_acceso' ? e.message : ''); }
@@ -126,13 +143,15 @@
       console.error(e);
     } finally {
       cargando = false; $('#refrescar').classList.remove('girando'); pintarSync();
-      if (otraVez) { otraVez = false; refrescar(); }   // hubo un cambio mientras llegaban datos viejos
+      if (otraVez) { const o = otraVez; otraVez = null; refrescar(false, o.porCambio); }   // hubo un cambio mientras llegaban datos viejos
     }
   }
 
   function pintarSync() {
     const el = $('#sync');
     if (API.DEMO) { el.innerHTML = '<span class="demo-tag">DEMO</span>'; return; }
+    if (K.guardando()) { el.classList.remove('offline'); el.textContent = 'Guardando…'; el.onclick = null; return; }
+    if (!ultimaOk && cargando) { el.classList.remove('offline'); el.textContent = pedidoEn ? 'Actualizando, datos de ' + U.hace(pedidoEn) : ''; el.onclick = null; return; }
     const viejo = !ultimaOk || Date.now() - ultimaOk > 3 * 60e3;
     el.classList.toggle('offline', viejo);
     el.textContent = !ultimaOk ? (datos || ultimoError ? 'sin conexión' : '') : viejo ? 'sin conexión · ' + U.hace(ultimaOk) : '';

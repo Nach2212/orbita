@@ -182,7 +182,13 @@ small { display: block; font-size: 14px; color: var(--fg-2); }
 .etapas { display: flex; align-items: center; gap: 3px; margin: 7px 0 5px; }
 .etapas i { width: 26px; height: 6px; border-radius: 3px; background: var(--sup-2); } .etapas .lista { background: var(--cian); }
 .etapas span { white-space: nowrap; font-size: 13px; color: var(--fg-2); margin-left: 7px; }
-.vista .vencidos { display: inline-block; padding: 10px 0; color: var(--crit); font-size: 15px; text-decoration-color: currentColor; }
+.vista .pasados { display: inline-block; padding: 10px 0; color: var(--fg-2); font-size: 15px; }
+.cuentas .filas { margin-top: 10px; } .cuentas .monto { font-size: 18px; }
+.grupos li b { font-weight: 600; }
+/* siguiente paso: qué es, en palabras, bajo la etapa del proyecto */
+.proyectos li { padding: 14px 0; } .proyectos .paso { display: block; font-size: 15px; } .proyectos .paso i { display: block; font-style: normal; font-size: 13px; color: var(--fg-3); }
+/* mientras se guarda: se ve el cambio, atenuado y sin botones; si no se guardó, la fila lo dice */
+.guardando > * { opacity: 0.6; } .guardando .aviso-guardar { color: var(--cian); } .cuentas .aviso-guardar { color: var(--cian); }
 .banda-noche { fill: rgba(148, 197, 255, 0.06); } .banda-ventilar { fill: rgba(251, 146, 60, 0.1); }
 
 /* un vistazo: tres miniaturas que abren su sección */
@@ -210,6 +216,7 @@ small { display: block; font-size: 14px; color: var(--fg-2); }
 .sub .enlace, small .enlace { font-size: 14px; }
 .opciones { display: flex; flex-wrap: wrap; gap: 0 20px; margin-bottom: -8px; font-size: 15px; }
 [data-huella] { flex-wrap: wrap; }
+[data-huella] > .aviso-guardar, [data-huella] > .lv-crit { flex: 0 0 100%; padding-left: 60px; margin-top: -8px; }
 [data-huella] > .opciones { flex: 0 0 100%; padding-left: 60px; margin-top: -10px; }
 .nombre { background: none; border: 0; padding: 6px 0; margin: -6px 0; font-weight: inherit; text-align: left; cursor: pointer; }
 .nombre:hover { color: var(--cian); }

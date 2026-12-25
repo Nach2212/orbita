@@ -29,7 +29,7 @@
       { huella: 'm3', fecha: T0 - DIA, cuenta: 'bice', tipo: '', monto: null, comercio: '', texto: 'Tienes una novedad en tu tarjeta', categoria: '', estado: 'sin_clasificar' }],
     cobros: [{ id: 'c1', fecha: T0 - 41 * DIA, quien: 'Productora Norte', descripcion: 'Mapping fachada', monto: 180000, proyecto: 'Proyecto E' }, { id: 'c2', fecha: T0 - 6 * DIA, quien: '', descripcion: 'Taller VR', monto: 60000, proyecto: '' }],
     entrenos: [{ huella: 'e1', fecha: T0 - 2 * 3600e3, tipo: 'Running', grupo: 'trote', km: 6.2, min: 33, falta: true }, { fecha: T0 - 2 * DIA, tipo: 'Calistenia', grupo: 'fuerza', km: 0, min: 42, rpe: 6, dolor: 0, zona: '' }, { fecha: T0 - 5 * DIA, tipo: 'Running', grupo: 'trote', km: 13.6, min: 74, rpe: 5, dolor: 2, zona: 'Fascitis plantar / Pie' }],
-    estados: {}, debes: 15000, cambios: [],
+    estados: {}, debes: 15000, cambios: [], pasos: {}, fondos: {}, saldos: {},
   };
   function actuar(accion, d) {
     const falla = (m) => ({ ok: false, error: 'demo', detalle: m }), copia = JSON.stringify({ ...S, cambios: undefined });
@@ -41,9 +41,17 @@
     if (accion === 'cobro_nuevo') { if (!d.monto) return falla('El monto tiene que ser un número mayor que cero.'); S.cobros.push({ id: 'c' + Date.now(), fecha: Date.now(), quien: d.quien, descripcion: d.descripcion, monto: Number(d.monto), proyecto: d.proyecto }); que = d.quien || d.descripcion; }
     if (accion === 'cobro_pagado') { que = S.cobros.find((x) => x.id === d.id).descripcion; S.cobros = S.cobros.filter((x) => x.id !== d.id); }
     if (accion === 'proyecto_estado') { S.estados[d.nombre] = { activo: 'Producción', pausa: 'Pausa', terminado: 'Terminado' }[d.estado]; que = d.nombre; }
+    if (accion === 'proyecto_paso') { S.pasos[d.nombre] = d.paso ? { texto: d.paso, fecha: d.fecha ? Date.parse(d.fecha + 'T00:00:00') : null, origen: 'tuyo' } : null; que = d.nombre; }
+    if (accion === 'fondo_estado') { S.fondos[d.organismo] = d.estado; que = d.organismo; }
+    if (accion === 'cuentas_saldo') { Object.assign(S.saldos, d.saldos); que = Object.keys(d.saldos).join(', '); }
     if (accion === 'entreno_completar') { if (!d.rpe) return falla('El esfuerzo va de 1 a 10.'); if (d.dolor === '') return falla('El dolor va de 0 a 10.'); const e = S.entrenos.find((x) => x.huella === d.huella); Object.assign(e, { rpe: Number(d.rpe), dolor: Number(d.dolor), zona: d.zona, grupo: d.grupo, falta: false }); que = e.tipo; }
     const id = 'x' + Date.now(); S.cambios.unshift({ id, fecha: Date.now(), quien: 'orbita', accion: accion.replace('_', ' '), detalle: que, deshecho: false, sePuede: true, copia });
     return { ok: true, cambio: id };
+  }
+
+  function fondosDemo() {
+    const xs = [['Fondo regional', 'Línea X', 'Proyecto A', 2], ['Concurso nacional', '', 'Proyecto B', 23], ['Festival inmersivo', 'Obra VR', 'Proyecto F', 41]].map(([organismo, linea, proyecto, n]) => ({ organismo, linea, proyecto, fecha: T0 + n * DIA, dias: n, enlace: 'https://example.com', elegido: (S.fondos[organismo] || (n === 2 ? 'postular' : '')) === 'postular' }));
+    return { fondosTodos: xs.filter((f) => S.fondos[f.organismo] !== 'no'), fondosFuera: xs.filter((f) => S.fondos[f.organismo] === 'no') };
   }
 
   function responder(accion, extra) {
@@ -67,7 +75,7 @@
           grupos: [{ id: 'basico', nombre: 'Básico', fijo: true, regla: null, tope: 51353, usado: 38300, topeSemana: 12838, usadoSemana: 9100 }, { id: 'ocio', nombre: 'Ocio', fijo: true, regla: null, tope: 20541, usado: 16000, topeSemana: 5135, usadoSemana: 6200 }, { id: 'lab', nombre: 'Lab', fijo: true, regla: null, tope: 10270, usado: 4000, topeSemana: 2568, usadoSemana: 0 }],
           porDia: [[1, 12000], [3, 18800], [5, 9500], [8, 31500], [11, 8000], [14, 26000], [17, 20000], [20, 16500]].filter(([x]) => x <= hoy.getDate()).map(([dia, gasto]) => ({ dia, gasto })),
           categorias: [{ nombre: 'Comida', monto: 38000, grupo: 'basico' }, { nombre: 'Supermercado', monto: 31500, grupo: 'basico' }, { nombre: 'Ocio', monto: 26000, grupo: 'ocio' }, { nombre: 'Transporte', monto: 18800, grupo: 'basico' }, { nombre: 'Salud', monto: 8000, grupo: 'basico' }],
-          cuentas: [{ nombre: 'Básico', regla: 0.5, saldo: 40000 }, { nombre: 'Ocio', regla: 0.3, saldo: 12000 }, { nombre: 'Ahorro', regla: 0.2, saldo: 150000 }],
+          cuentas: [{ nombre: 'Básico', regla: 0.5, saldo: 40000 }, { nombre: 'Ocio', regla: 0.3, saldo: 12000 }, { nombre: 'Ahorro', regla: 0.2, saldo: 150000 }].map((c) => ({ ...c, saldo: c.nombre in S.saldos ? S.saldos[c.nombre] : c.saldo, fecha: COMPLETO ? T0 - DIA : null })),
           historia: [{ mes: hace(2), ingresos: 200000, gastos: 90000 }, { mes: hace(1), ingresos: 230000, gastos: 195000 }, { mes: hace(0), ingresos: 250000, gastos: 142300 }],
           ultimos: [{ fecha: Date.now(), tipo: 'gasto', categoria: 'Comida', desc: 'Almuerzo', monto: 4500 }, { fecha: Date.now() - 864e5, tipo: 'ingreso', categoria: 'Otros', desc: 'Pago proyecto', monto: 100000 },
             { fecha: Date.now() - 2 * 864e5, tipo: 'movimiento_interno', categoria: 'Ahorro', desc: 'De ahorro a cuenta diaria', monto: 30000 }],
@@ -77,11 +85,11 @@
             { nombre: 'Proyecto A', estado: 'En Desarrollo', disciplina: 'XR', paso: { texto: 'Postular a fondo regional', detalle: 'Pendiente de anexos', dias: 2, origen: 'fondo', enlace: 'https://example.com' } },
             { nombre: 'Proyecto B, obra de teatro (con nombre largo)', estado: 'Postproducción', disciplina: 'VR', paso: { texto: 'Grabar video demo', dias: 6, origen: 'tuyo' } },
             { nombre: 'Proyecto C', estado: 'En Desarrollo', disciplina: 'Juego', paso: null },
-            { nombre: 'Proyecto F', estado: 'Producción', disciplina: 'VR', paso: { texto: 'Cerrar el guion', dias: -9, origen: 'tuyo' } },
+            { nombre: 'Proyecto F', estado: 'Producción', disciplina: 'VR', paso: { texto: 'Cerrar el guion', fecha: T0 - 9 * DIA, dias: -9, origen: 'tuyo' } },
             { nombre: 'Proyecto D', estado: 'Terminado', disciplina: 'VR', paso: null },
-            { nombre: 'Proyecto E', estado: 'Pausa', disciplina: 'Mapping', paso: null }].map((x) => ({ ...x, estado: S.estados[x.nombre] || x.estado })),
+            { nombre: 'Proyecto E', estado: 'Pausa', disciplina: 'Mapping', paso: null }].map((x) => ({ ...x, estado: S.estados[x.nombre] || x.estado, paso: x.nombre in S.pasos ? S.pasos[x.nombre] : x.paso })),
           ideas: [{ nombre: 'Idea 1', disciplina: 'Nuevos medios' }, { nombre: 'Idea 2', disciplina: 'VR' }],
-          fondos: [{ organismo: 'Fondo regional', linea: 'Línea X', proyecto: 'Proyecto A', dias: 2, enlace: 'https://example.com' }, { organismo: 'Concurso nacional', proyecto: 'Proyecto B', dias: 23 }] },
+          fondos: [{ organismo: 'Fondo regional', linea: 'Línea X', proyecto: 'Proyecto A', dias: 2, enlace: 'https://example.com' }, { organismo: 'Concurso nacional', proyecto: 'Proyecto B', dias: 23 }], ...(COMPLETO ? fondosDemo() : {}) },
         clima: { temp: 16.4, sensacion: 15.1, codigo: 2, viento: 14, max: 19, min: 9, lluvia: 10, t: Date.now() },
         eventos: [
           { titulo: 'Reunión de proyecto', inicio: en(42), fin: en(132), todoElDia: false, calendario: 'Personal' },
@@ -89,6 +97,7 @@
           { titulo: 'Certamen', inicio: en(60 * 26), fin: en(60 * 28), todoElDia: false, calendario: 'Universidad' },
         ],
         ...(COMPLETO ? {
+          puede: ['cuentas_saldo', 'proyecto_paso', 'fondo_estado'],
           prioridades: { fecha: window.OrbitaDatos.claveDia(Date.now()), estado: 'revisado', generado_por: 'Claude', lista: [
             { texto: 'Enviar anexos del fondo regional', motivo: 'Cierra en 2 días y falta la carta de apoyo.' },
             { texto: 'Trotar 5 km suave', motivo: 'Es el entreno del calendario y no tienes dolor.' },

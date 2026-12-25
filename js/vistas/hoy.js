@@ -26,11 +26,11 @@
     const p = d.proyectos;
     if (!p) return '';
     if (!p.ok) return seccion('Plazos', vacio(U.esc(p.falta || 'No pude leer tus proyectos.')));
-    const ps = D.proximos(p, ahora), viejos = D.vencidos(p, ahora);
+    const ps = D.proximos(p, ahora), pasados = D.pasosPasados(p, ahora);
     const fila = (x) => `<li><span class="cuando ${U.urgencia(x.dias)}">${D.textoDias(x.dias)}</span>
       <span class="que">${U.enlace(x.enlace, x.texto)}${x.detalle ? `<small>${U.esc(x.detalle)}</small>` : ''}</span></li>`;
     return seccion('Plazos', (ps.length ? G.tiempo(ps, ahora) + `<ul class="filas">${ps.slice(0, 3).map(fila).join('')}</ul>` : vacio('No hay plazos por venir.')) +
-      (viejos.length ? `<a class="vencidos" href="#proyectos">${viejos.length} ${viejos.length === 1 ? 'paso vencido' : 'pasos vencidos'}</a>` : ''));
+      (pasados.length ? `<a class="pasados" href="#proyectos">${pasados.length === 1 ? `${U.esc(pasados[0].detalle)} tiene un paso que era para el ${D.fechaCorta(pasados[0].fecha)}` : `${pasados.length} proyectos tienen un paso con fecha pasada`}</a>` : ''));
   }
 
   const porCompletar = (d) => ((d.deporte && d.deporte.ultimos) || []).find((x) => x.falta);
@@ -60,10 +60,10 @@
       uno('casa', 'Aire', G.chispa(serie.filter((p, i) => i % salto === 0 || i === serie.length - 1).map((p) => p.co2), 400, 1200), u && u.co2 != null ? Math.round(u.co2) + '<i>ppm</i>' : '—', off ? '' : 'punto lv-' + nivel.id, off ? (u ? 'sin datos ' + U.hace(u.t) : 'esperando datos') : nivel.nombre);
     });
     const f = d.finanzas;
-    if (f && f.ok && f.grupos) {
-      const tope = f.grupos.reduce((a, g) => a + g.tope, 0), usado = f.grupos.reduce((a, g) => a + g.usado, 0), queda = tope - usado;
-      uno('finanzas', 'Presupuesto', `<div class="mini-g medidores">${f.grupos.map((g) => G.medidor(g)).join('')}</div>`, tope ? Math.round(usado / tope * 100) + '<i>%</i>' : '—', queda < 0 ? 'punto lv-crit' : '', queda < 0 ? 'te pasaste ' + U.plata(-queda) : 'quedan ' + U.plata(queda));
-    }
+    // plata que hay, no el presupuesto: un tope no es plata
+    const c = f && f.ok ? D.cuentas(f) : null;
+    if (c && c.lista.length) uno('finanzas', 'Tu plata', `<div class="mini-g medidores">${c.lista.map((x) => G.medidor({ nombre: x.nombre, usado: x.saldo, tope: c.total }, null, true)).join('')}</div>`, U.plata(c.total), '', c.fecha ? 'anotado el ' + D.fechaCorta(c.fecha) : 'según tu planilla');
+    else if (f && f.ok) uno('finanzas', 'Gastaste', '', U.plata(f.gastos), '', String(f.mes || '').toLowerCase());
     const s = d.deporte && d.deporte.ok && d.deporte.semanas;
     if (s && s.length) uno('ejercicio', 'Semana', G.columnitas(s.slice(0, 6).reverse().map((x) => x.km)), G.km(s[0].km) + '<i>km</i>', '', s[1] ? 'la pasada, ' + G.km(s[1].km) : '');
     return xs.length ? `<nav class="vistazo" aria-label="Un vistazo">${xs.join('')}</nav>` : '';
@@ -88,6 +88,6 @@
     const ahora = Date.now();
     v.innerHTML = `<header class="titulo con-clima"><h1>${U.fechaLarga()}</h1>${clima(d.clima)}</header>${vistazo(d)}
       <div class="hoy">${agenda(d, ahora)}${plazos(d, ahora)}${entreno(d, ahora)}${prioridades(d, ahora)}</div>${resto(d)}`;
-    v.onclick = (e) => { if (e.target.closest('[data-completar]')) A.completarEntreno(porCompletar(d), d.deporte.zonas); };
+    v.onclick = (e) => { if (!A.tocarFalla(e) && e.target.closest('[data-completar]')) A.completarEntreno(porCompletar(d), d.deporte.zonas); };
   };
 })();

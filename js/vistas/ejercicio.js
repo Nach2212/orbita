@@ -9,9 +9,9 @@
   }
   function fila(x, ahora) {
     const datos = [x.km ? km(x.km) : '', x.min ? x.min + ' min' : '', D.ritmo(x)].filter(Boolean).join(', ');
-    const sentido = x.falta ? `<button class="enlace" data-completar="${U.esc(x.huella)}">Anotar cómo te sentiste</button>`
+    const sentido = x._guardando || x._error ? '' : x.falta ? `<button class="enlace" data-completar="${U.esc(x.huella)}">Anotar cómo te sentiste</button>`
       : [x.rpe ? 'esfuerzo ' + x.rpe : '', x.dolor ? `dolor ${x.dolor}${x.zona ? ' en ' + U.esc(x.zona.toLowerCase()) : ''}` : ''].filter(Boolean).join(', ');
-    return `<li><span class="cuando">${cuando(x.fecha, ahora)}</span><span class="que">${U.esc(D.nombreEntreno(x))}${datos ? `<small>${datos}</small>` : ''}${sentido ? `<small class="${x.dolor >= 6 ? 'lv-crit' : ''}">${sentido}</small>` : ''}</span></li>`;
+    return `<li${U.atributosCambio(x)}><span class="cuando">${cuando(x.fecha, ahora)}</span><span class="que">${U.esc(D.nombreEntreno(x))}${datos ? `<small>${datos}</small>` : ''}${sentido ? `<small class="${x.dolor >= 6 ? 'lv-crit' : ''}">${sentido}</small>` : ''}${U.estadoCambio(x)}</span></li>`;
   }
 
   const horas = (n) => String(Math.round(n * 10) / 10).replace('.', ',') + ' h';
@@ -54,6 +54,6 @@
       ${sueno(p.sueno)}
       <section class="sec"><h2>Últimos entrenos</h2>${(p.ultimos || []).length ? `<ul class="filas cortas">${p.ultimos.slice(0, 8).map((x) => fila(x, ahora)).join('')}</ul>` : '<p class="vacio">Todavía no hay entrenos.</p>'}</section>
       ${celular()}`;
-    v.onclick = (e) => { if (e.target.closest('[data-ajustes]') && window.OrbitaNativo) { window.OrbitaNativo.ajustes(); return; } const b = e.target.closest('[data-completar]'); if (b) A.completarEntreno(p.ultimos.find((x) => x.huella === b.dataset.completar), p.zonas); };
+    v.onclick = (e) => { if (A.tocarFalla(e)) return; if (e.target.closest('[data-ajustes]') && window.OrbitaNativo) { window.OrbitaNativo.ajustes(); return; } const b = e.target.closest('[data-completar]'); if (b) A.completarEntreno(p.ultimos.find((x) => x.huella === b.dataset.completar), p.zonas); };
   };
 })();

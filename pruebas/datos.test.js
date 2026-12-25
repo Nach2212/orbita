@@ -14,7 +14,7 @@ test('los días se cuentan por calendario, no por bloques de 24 h', () => {
 test('la fecha manda sobre el "dias" guardado', () => {
   assert.equal(D.diasDe({ fecha: en('2026-12-24T23:59:00'), dias: 9 }, AHORA), 2);
   assert.equal(D.diasDe({ dias: 9 }, AHORA), 9);
-  assert.equal(D.textoDias(-3), 'venció hace 3 días');
+  assert.equal(D.textoDias(-3), 'hace 3 días');
 });
 test('Terminado y Pausa no son proyectos activos', () => {
   const g = D.separarProyectos({ enCurso: [
@@ -72,4 +72,22 @@ test('plan B: entreno, plazo y evento; con dolor alto propone descanso', () => {
 test('un movimiento interno no lleva signo', () => {
   assert.equal(D.signoMovimiento('movimiento_interno'), '');
   assert.equal(D.signoMovimiento('gasto'), '−');
+});
+test('un proyecto activo nunca dice que venció: dice para cuándo era el paso', () => {
+  assert.equal(D.textoPaso({ fecha: en('2026-11-12T00:00:00') }, AHORA), 'Lo tenías para el 12 nov');
+  assert.equal(D.textoPaso({ fecha: en('2026-12-28T00:00:00') }, AHORA), 'Para el 28 dic, en 6 días');
+  assert.equal(D.textoPaso({ fecha: en('2026-12-22T00:00:00') }, AHORA), 'Para hoy'); assert.equal(D.textoPaso({ texto: 'x' }, AHORA), '');
+  const p = { ok: true, enCurso: [{ nombre: 'Codex', estado: 'Producción', paso: { texto: 'Borrador', fecha: en('2026-11-12T00:00:00'), origen: 'tuyo' } }], fondos: [] };
+  assert.equal(D.prioridades({ eventos: [], proyectos: p }, AHORA).lista[0].motivo, 'Codex, lo tenías para el 12 nov');
+  assert.equal(D.pasosPasados(p, AHORA).length, 1); assert.equal(D.proximos(p, AHORA).length, 0);
+});
+test('fondos: elegidos aparte; con el cerebro anterior sirven los 8 de siempre', () => {
+  const n = D.fondos({ fondos: [{ organismo: 'viejo', dias: 1 }], fondosTodos: [{ organismo: 'A', dias: 3, elegido: true }, { organismo: 'B', dias: 4 }, { organismo: 'C', dias: -1 }], fondosFuera: [{ organismo: 'D' }] }, AHORA);
+  assert.deepEqual([n.elegidos, n.porDecidir, n.fuera].map((x) => x.map((f) => f.organismo)), [['A'], ['B'], ['D']]);
+  assert.deepEqual(D.fondos({ fondos: [{ organismo: 'viejo', dias: 1 }] }, AHORA).porDecidir.map((f) => f.organismo), ['viejo']);
+});
+test('cuentas: total, banco de cada una y fecha solo si se sabe la de todas', () => {
+  const c = D.cuentas({ cuentas: [{ nombre: 'Básico', saldo: 1000, fecha: 5 }, { nombre: 'Ocio', saldo: 4000, fecha: 9 }] });
+  assert.equal(c.total, 5000); assert.equal(c.fecha, 5); assert.deepEqual(c.lista.map((x) => x.banco), ['Mercado Pago', 'BICE']);
+  assert.equal(D.cuentas({ cuentas: [{ nombre: 'Básico', saldo: 1 }] }).fecha, null); assert.equal(D.cuentas(null).total, 0);
 });

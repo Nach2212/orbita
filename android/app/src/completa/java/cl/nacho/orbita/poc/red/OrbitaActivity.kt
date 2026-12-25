@@ -101,6 +101,10 @@ class OrbitaActivity : AppCompatActivity() {
         @JavascriptInterface
         fun salud(): String = EstadoSalud.json(applicationContext)
 
+        /** Avisos del banco resueltos desde la notificación: la pantalla los saca de "Por revisar" sin esperar al cerebro. */
+        @JavascriptInterface
+        fun revisados(): String = Revisados.json(applicationContext)
+
         @JavascriptInterface
         fun ajustes() = runOnUiThread { startActivity(Intent(this@OrbitaActivity, MainActivity::class.java)) }
     }

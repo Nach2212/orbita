@@ -1,7 +1,7 @@
 // ÓRBITA · service worker: guarda la "cáscara" de la app para que abra al instante y sin internet.
 // Los datos NO se guardan aquí (los guarda la app); el cerebro siempre se consulta en vivo.
 const VERSION = 'orbita-v12';
-const CASCARA = ['./', 'index.html', 'css/orbita.css', 'js/config.js', 'js/demo.js', 'js/api.js', 'js/ui.js', 'js/datos.js', 'js/graficos.js', 'js/acciones.js',
+const CASCARA = ['./', 'index.html', 'css/orbita.css', 'js/config.js', 'js/demo.js', 'js/api.js', 'js/ui.js', 'js/datos.js', 'js/cambios.js', 'js/graficos.js', 'js/acciones.js',
   'js/vistas/hoy.js', 'js/vistas/casa.js', 'js/vistas/finanzas.js', 'js/vistas/proyectos.js', 'js/vistas/ejercicio.js', 'js/vistas/estado.js', 'js/app.js',
   'icons/icon.svg', 'icons/icon-192.png', 'manifest.webmanifest'];
 

@@ -2,17 +2,63 @@
 (function () {
   const U = window.OrbitaUI, API = window.OrbitaAPI, D = window.OrbitaDatos;
   const CUENTAS = [['mercado_pago', 'Mercado Pago'], ['bice', 'BICE']], TIPOS = [['gasto', 'Gasto'], ['ingreso', 'Ingreso'], ['movimiento_interno', 'Entre mis cuentas']];
-  let refrescar = () => {};
+  const K = window.OrbitaCambios;
+  let app = { datos: () => null, repintar() {}, guardado() {} };
 
-  async function hacer(accion, datos, listo) {
-    const r = await API.accion(accion, datos);
-    U.toast(r.detalle || listo, r.cambio ? { texto: 'Deshacer', hacer: () => deshacer(r.cambio) } : null);
-    refrescar();
-    return r;
+  // Ya estaba hecho (por ejemplo, lo confirmaste desde la notificación): no es un error, se saca de la lista igual.
+  const YA = ['ya_revisado', 'no_pendiente', 'ya_registrado', 'ya_deshecho'];
+
+  // Se ve al tiro, se guarda por detrás y, si falla, vuelve atrás y lo dice en la misma fila.
+  // op.abrir: vuelve a abrir el formulario con lo escrito. op.pedido: mismo número = nunca se guarda dos veces.
+  async function hacer(accion, datos, listo, op = {}) {
+    const x = K.crear(accion, datos, K.antesDe(app.datos(), accion, datos));
+    if (!x) return;                                                  // eso mismo ya se está guardando
+    const pedido = op.pedido || API.nuevoPedido();
+    x.reintentar = () => { K.quitar(x.id); return hacer(accion, datos, listo, { ...op, pedido }); };
+    app.repintar();
+    try {
+      const r = await API.accion(accion, datos, pedido);
+      K.ok(x, r); app.repintar();
+      U.toast(r.detalle || listo, r.cambio ? { texto: 'Deshacer', hacer: () => deshacer(r.cambio) } : null);
+    } catch (e) {
+      if (YA.includes(e.codigo)) { K.ok(x, { yaEstaba: true }); U.toast('Eso ya estaba guardado.'); }
+      else {
+        const m = e.codigo ? e.message : 'No hubo señal. Si alcanzó a guardarse, Reintentar no lo repite.';
+        // si el cerebro dijo que no, se abre lo escrito para corregirlo; sin señal, se repite con el mismo número
+        x.otra = e.codigo && op.abrir ? () => { K.quitar(x.id); app.repintar(); op.abrir(datos); } : x.reintentar;
+        K.falla(x, m); U.toast('No se guardó. ' + m, { texto: 'Reintentar', hacer: x.otra });
+      }
+      app.repintar();
+    }
+    app.guardado();
   }
-  // Para botones sueltos: el error se muestra y nada queda a medias en pantalla.
-  const tocar = (accion, datos, listo) => hacer(accion, datos, listo).catch((e) => U.toast(e.message));
-  const deshacer = (id) => tocar('deshacer', { id }, 'Deshecho');
+  const tocar = hacer;
+
+  async function deshacer(id) {
+    const x = K.buscarCambio(id);
+    if (x) { K.deshacer(x); app.repintar(); }
+    try {
+      await API.accion('deshacer', { id });
+      if (x) K.deshecho(x);
+      U.toast('Deshecho');
+    } catch (e) {
+      if (e.codigo === 'ya_deshecho') { if (x) K.deshecho(x); } else if (x) K.noDeshecho(x);
+      U.toast(e.codigo ? e.message : 'No hubo señal: no se pudo deshacer. Intenta de nuevo.');
+    }
+    app.repintar(); app.guardado();
+  }
+
+  // Los botones de una fila que no se guardó. Devuelve true si el toque era de uno de ellos.
+  function tocarFalla(e) {
+    const b = e.target.closest('[data-falla]'); if (!b) return false;
+    const x = K.cambio(b.closest('[data-cambio]').dataset.cambio); if (!x) return true;
+    if (b.dataset.falla === 'reintentar') x.otra();
+    else { K.quitar(x.id); app.repintar(); }
+    return true;
+  }
+
+  const monto = (x) => (Number(x.monto) > 0 ? '' : 'Escribe el monto.');
+  const movimientoListo = (x) => monto(x) || (x.tipo !== 'movimiento_interno' && !x.categoria ? 'Elige una categoría.' : x.tipo === 'movimiento_interno' && x.cuenta_origen === x.cuenta_destino ? 'Elige dos cuentas distintas.' : '');
 
   // ---------- movimientos ----------
   const camposMovimiento = (m, cats) => [
@@ -24,20 +70,34 @@
     { id: 'cuenta_origen', nombre: 'Salió de', opciones: CUENTAS, valor: m.cuenta_origen || 'mercado_pago', si: (x) => x.tipo === 'movimiento_interno' },
     { id: 'cuenta_destino', nombre: 'Entró a', opciones: CUENTAS, valor: m.cuenta_destino || 'bice', si: (x) => x.tipo === 'movimiento_interno' }];
 
-  const revisar = (m, cats) => U.formulario({ titulo: 'Revisar movimiento', nota: m.texto, campos: camposMovimiento(m, cats).concat(deQueCuenta(m)), si: 'Confirmar', otra: 'Descartar',
-    enviar: (x) => hacer('mov_confirmar', { ...x, huella: m.huella }, 'Anotado en tu mes'), alOtra: () => hacer('mov_descartar', { huella: m.huella }, 'Descartado') });
-  const anotar = (cats) => U.formulario({ titulo: 'Anotar movimiento', si: 'Anotar',
-    campos: camposMovimiento({}, cats).concat([{ id: 'cuenta', nombre: 'Cuenta', opciones: CUENTAS, valor: 'mercado_pago', si: (x) => x.tipo !== 'movimiento_interno' }], deQueCuenta({}), [{ id: 'fecha', nombre: 'Fecha', tipo: 'date', valor: D.claveDia(Date.now()) }]),
-    enviar: (x) => hacer('mov_manual', x, 'Anotado en tu mes') });
+  const revisar = (m, cats, y = {}) => { const v = { ...m, ...y, comercio: y.descripcion || m.comercio }; U.formulario({ titulo: 'Revisar movimiento', nota: m.texto, campos: camposMovimiento(v, cats).concat(deQueCuenta(v)), si: 'Confirmar', otra: 'Descartar', validar: movimientoListo,
+    enviar: (x) => hacer('mov_confirmar', { ...x, huella: m.huella }, 'Anotado en tu mes', { abrir: (z) => revisar(m, cats, z) }), alOtra: () => hacer('mov_descartar', { huella: m.huella }, 'Descartado') }); };
+  const anotar = (cats, y = {}) => { const v = { ...y, comercio: y.descripcion }; U.formulario({ titulo: 'Anotar movimiento', si: 'Anotar', validar: movimientoListo,
+    campos: camposMovimiento(v, cats).concat([{ id: 'cuenta', nombre: 'Cuenta', opciones: CUENTAS, valor: y.cuenta || 'mercado_pago', si: (x) => x.tipo !== 'movimiento_interno' }], deQueCuenta(v), [{ id: 'fecha', nombre: 'Fecha', tipo: 'date', valor: y.fecha || D.claveDia(Date.now()) }]),
+    enviar: (x) => hacer('mov_manual', x, 'Anotado en tu mes', { abrir: (z) => anotar(cats, z) }) }); };
+
+  // Los saldos se escriben a mano: aquí se corrigen todos de una vez.
+  const saldos = (cuentas, y) => U.formulario({ titulo: 'Corregir saldos', nota: 'Mira cuánto hay hoy en cada cuenta y escríbelo. Se guarda en tu planilla.', si: 'Guardar',
+    campos: cuentas.map((c, i) => ({ id: 'c' + i, nombre: c.nombre + (c.banco ? ', ' + c.banco : ''), valor: y ? y.saldos[c.nombre] : Math.round(c.saldo), numero: true })),
+    validar: (x) => (cuentas.some((c, i) => x['c' + i] === '') ? 'Falta un saldo. Si no hay nada, escribe 0.' : ''),
+    enviar: (x) => hacer('cuentas_saldo', { saldos: Object.fromEntries(cuentas.map((c, i) => [c.nombre, Number(x['c' + i])])) }, 'Saldos al día', { abrir: (z) => saldos(cuentas, z) }) });
 
   // ---------- cobros ----------
-  const cobroNuevo = () => U.formulario({ titulo: 'Nuevo cobro', si: 'Guardar', campos: [{ id: 'quien', nombre: 'Quién te debe' }, { id: 'descripcion', nombre: 'Por qué trabajo' }, { id: 'monto', nombre: 'Monto', numero: true },
-    { id: 'fecha_esperada', nombre: 'Cuándo debería pagar (opcional)', tipo: 'date' }, { id: 'proyecto', nombre: 'Proyecto (opcional)' }], enviar: (x) => hacer('cobro_nuevo', x, 'Cobro guardado') });
+  const cobroNuevo = (y = {}) => U.formulario({ titulo: 'Nuevo cobro', si: 'Guardar', campos: [{ id: 'quien', nombre: 'Quién te debe', valor: y.quien }, { id: 'descripcion', nombre: 'Por qué trabajo', valor: y.descripcion }, { id: 'monto', nombre: 'Monto', numero: true, valor: y.monto },
+    { id: 'fecha_esperada', nombre: 'Cuándo debería pagar (opcional)', tipo: 'date', valor: y.fecha_esperada }, { id: 'proyecto', nombre: 'Proyecto (opcional)', valor: y.proyecto }],
+    validar: (x) => (!x.quien && !x.descripcion ? 'Escribe quién te debe o por qué trabajo.' : monto(x)), enviar: (x) => hacer('cobro_nuevo', x, 'Cobro guardado', { abrir: cobroNuevo }) });
 
   // ---------- proyectos ----------
   const proyecto = (p, grupo) => U.formulario({ titulo: p.nombre, nota: 'Cambia el Estado en tu planilla Manejo de fondos.', si: 'Guardar',
     campos: [{ id: 'estado', nombre: 'Estado', opciones: [['activo', 'Activo'], ['pausa', 'En pausa'], ['terminado', 'Terminado']], valor: { pausa: 'pausa', terminados: 'terminado' }[grupo] || 'activo' }],
     enviar: (x) => hacer('proyecto_estado', { nombre: p.nombre, estado: x.estado }, 'Proyecto actualizado') });
+  const diaDe = (ms) => (ms ? D.claveDia(ms) : '');
+  const paso = (p, y) => { const a = y || { paso: p.paso ? p.paso.texto : '', fecha: p.paso ? diaDe(p.paso.fecha) : '' };
+    U.formulario({ titulo: p.nombre, si: 'Guardar', campos: [{ id: 'paso', nombre: 'Siguiente paso', valor: a.paso }, { id: 'fecha', nombre: 'Para cuándo (opcional)', tipo: 'date', valor: a.fecha }],
+      validar: (x) => (x.paso ? '' : 'Escribe cuál es el siguiente paso.'), enviar: (x) => hacer('proyecto_paso', { nombre: p.nombre, ...x }, 'Paso guardado', { abrir: (z) => paso(p, z) }) }); };
+  const pasoHecho = (p, y = {}) => U.formulario({ titulo: '¡Bien! ¿Qué sigue?', nota: 'Hiciste: ' + p.paso.texto, si: 'Guardar', campos: [{ id: 'paso', nombre: 'Siguiente paso (puedes dejarlo vacío)', valor: y.paso }, { id: 'fecha', nombre: 'Para cuándo (opcional)', tipo: 'date', valor: y.fecha, si: (x) => !!x.paso }],
+    enviar: (x) => hacer('proyecto_paso', { nombre: p.nombre, paso: x.paso, fecha: x.paso ? x.fecha : '', hecho: true }, 'Paso hecho', { abrir: (z) => pasoHecho(p, z) }) });
+  const fondo = (f, estado) => hacer('fondo_estado', { organismo: f.organismo, linea: f.linea || '', estado }, { postular: 'Vas a postular', no: 'Fuera de tu lista', decidir: 'Volvió a la lista' }[estado]);
 
   // ---------- entrenos ----------
   const numeros = (a, b) => [['', '–']].concat(Array.from({ length: b - a + 1 }, (_, i) => [String(a + i), String(a + i)]));
@@ -47,8 +107,9 @@
     U.formulario({ titulo: '¿Cómo te sentiste?', nota: [D.nombreEntreno(e), e.km ? String(e.km).replace('.', ',') + ' km' : '', e.min ? e.min + ' min' : ''].filter(Boolean).join(', '), si: 'Registrar',
       campos: [{ id: 'grupo', nombre: 'Tipo', opciones: sabe ? grupos : [['', 'Elige uno']].concat(grupos), valor: sabe ? e.grupo : '' }, { id: 'rpe', nombre: 'Esfuerzo, de 1 a 10', opciones: numeros(1, 10), valor: '' }, { id: 'dolor', nombre: 'Dolor, de 0 a 10', opciones: numeros(0, 10), valor: '' },
         { id: 'zona', nombre: 'Dónde', opciones: (zonas || ['Ninguna']).map((z) => [z, z]), valor: 'Ninguna', si: (x) => Number(x.dolor) > 0 }, { id: 'notas', nombre: 'Notas (opcional)' }, { id: 'guardia', nombre: 'Semana de guardia', casilla: true }],
+      validar: (x) => (!x.grupo ? 'Elige qué tipo de entreno fue.' : !x.rpe ? 'Elige el esfuerzo.' : x.dolor === '' ? 'Elige el dolor (0 si no hubo).' : ''),
       enviar: (x) => hacer('entreno_completar', { ...x, huella: e.huella }, 'Entreno registrado') });
   }
 
-  window.OrbitaAcciones = { alCambiar(fn) { refrescar = fn; }, tocar, deshacer, revisar, anotar, cobroNuevo, proyecto, completarEntreno };
+  window.OrbitaAcciones = { alCambiar(x) { app = x; }, tocar, deshacer, tocarFalla, revisar, anotar, saldos, cobroNuevo, proyecto, paso, pasoHecho, fondo, completarEntreno };
 })();

@@ -127,14 +127,14 @@ object AccionBanco {
         return NotificationCompat.Action.Builder(R.drawable.aviso, texto, pi).addRemoteInput(entrada).setAuthenticationRequired(true).build()
     }
 
-    fun estado(context: Context, id: Int, titulo: String, texto: String, deshacer: String? = null, enCurso: Boolean = false) {
+    fun estado(context: Context, id: Int, titulo: String, texto: String, deshacer: String? = null, enCurso: Boolean = false, huella: String = "") {
         if (!puede(context)) return
         canal(context)
         val b = base(context, id, titulo, texto).setOngoing(enCurso).setOnlyAlertOnce(true)
         if (enCurso) b.setProgress(0, 0, true) else b.setTimeoutAfter(if (deshacer != null) 120_000L else 60_000L)
         if (deshacer != null) {
             val i = Intent(context, AccionBancoReceiver::class.java).setAction("orbita.banco.deshacer.$id")
-                .putExtra("accion", "deshacer").putExtra("cambio", deshacer).putExtra("id", id)
+                .putExtra("accion", "deshacer").putExtra("huella", huella).putExtra("cambio", deshacer).putExtra("id", id)
             b.addAction(NotificationCompat.Action.Builder(R.drawable.aviso, "Deshacer",
                 PendingIntent.getBroadcast(context, id * 7 + 3, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
                 .setAuthenticationRequired(true).build())
@@ -219,10 +219,12 @@ class AccionBancoWorker(context: Context, params: WorkerParameters) : CoroutineW
         when (r) {
             is Cliente.Respuesta.Bien -> {
                 val cambio = JsonUtil.leerCampoString(r.json, "cambio")
+                val huella = d.getString("huella").orEmpty()
+                if (accion == "deshacer") Revisados.quitar(applicationContext, huella) else Revisados.poner(applicationContext, huella)
                 when (accion) {
                     "deshacer" -> AccionBanco.estado(applicationContext, id, "Deshecho", "Volvió a Por revisar en Órbita.")
-                    "descartar" -> AccionBanco.estado(applicationContext, id, "Listo", "No se anotó nada.", deshacer = cambio)
-                    else -> AccionBanco.estado(applicationContext, id, "Anotado", resumen(d), deshacer = cambio)
+                    "descartar" -> AccionBanco.estado(applicationContext, id, "Listo", "No se anotó nada.", deshacer = cambio, huella = huella)
+                    else -> AccionBanco.estado(applicationContext, id, "Anotado", resumen(d), deshacer = cambio, huella = huella)
                 }
                 Nube.enviarPendientes(applicationContext)
                 Result.success()
