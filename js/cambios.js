@@ -1,4 +1,4 @@
-// ÓRBITA · cambios al tiro (3.5): lo que tocas se ve de inmediato, encima de los datos que ya estaban.
+// ÓRBITA · cambios al tiro: lo que tocas se ve de inmediato, encima de los datos que ya estaban.
 // Guardar en Google toma unos segundos y volver a leer, otros más. Mientras tanto cada cambio vive aquí:
 //   guardando → ok → absorbido (los datos nuevos ya lo traen) · error (vuelve atrás y lo dice) · deshaciendo → deshecho
 // Un cambio solo se suelta cuando llegan datos PEDIDOS DESPUÉS de guardarlo y que ya lo muestran: así nada parpadea.
@@ -37,6 +37,16 @@
     return { fecha: a.fecha || (y.fecha ? Date.parse(y.fecha + 'T12:00:00') : x.creado), tipo, categoria: tipo === 'movimiento_interno' ? 'Movimiento interno' : y.categoria || a.categoria || '', desc: y.descripcion || a.comercio || '', monto: Number(y.monto || a.monto) || 0 }; };
   const quitarAviso = (d, huella) => { const m = d.movimientos; if (!m || !m.pendientes || !buscar(m.pendientes, 'huella', huella)) return false; m.pendientes = m.pendientes.filter((x) => x.huella !== huella); m.total = Math.max(0, (m.total || 1) - 1); return true; };
   const ponerAviso = (d, x) => { const m = d.movimientos; if (!m || !m.pendientes || buscar(m.pendientes, 'huella', x.antes.huella)) return false; m.pendientes.unshift(copia(x.antes)); m.total = (m.total || 0) + 1; return true; };
+
+  // ---------- saldos que se mueven solos ----------
+  // El cerebro responde cada cambio con los saldos ya calculados. Se muestra la respuesta más nueva que los datos todavía no traen.
+  const saldosDe = (x) => (x.estado === 'deshecho' ? x.rd && x.rd.saldo : x.estado !== 'ok' ? null : x.accion === 'cuentas_saldo' ? { cuentas: x.datos.saldos, ultimo: null } : x.r && x.r.saldo);
+  function ponerSaldos(d, xs) {
+    const f = d.finanzas; if (!f || !f.cuentas) return;
+    const x = xs.filter(saldosDe).sort((a, b) => b.en - a.en)[0]; if (!x) return;
+    const s = saldosDe(x); f.cuentas.forEach((c) => { if (s.cuentas && c.nombre in s.cuentas) c.saldo = Number(s.cuentas[c.nombre]); });
+    if (s.ultimo !== undefined) f.ultimoSaldo = copia(s.ultimo);
+  }
 
   // ---------- cobros ----------
   const sumaCobros = (c) => { c.total = c.pendientes.filter((x) => !x._error).reduce((a, x) => a + (Number(x.monto) || 0), 0); };
@@ -80,13 +90,14 @@
     cuentas_saldo: { alTiro: true, pieza: (d) => d.finanzas, poner: (d, x) => ((d.finanzas || {}).cuentas || []).forEach((c) => { if (c.nombre in x.datos.saldos) { c.saldo = Number(x.datos.saldos[c.nombre]); c.fecha = x.creado; } }),
       sacar: (d, x) => ((d.finanzas || {}).cuentas || []).forEach((c) => { const a = buscar(x.antes, 'nombre', c.nombre); if (a) Object.assign(c, a); }),
       listo: (d, x) => ((d.finanzas || {}).cuentas || []).every((c) => !(c.nombre in x.datos.saldos) || c.saldo === Number(x.datos.saldos[c.nombre])) },
+    saldo_repartir: { pieza: (d) => (d.finanzas || {}).ultimoSaldo, poner() {} },
     entreno_completar: { pieza: (d, x) => buscar((d.deporte || {}).ultimos, 'huella', x.datos.huella), poner: (d, x) => { const e = buscar((d.deporte || {}).ultimos, 'huella', x.datos.huella); if (e) Object.assign(e, { falta: false, rpe: Number(x.datos.rpe), dolor: Number(x.datos.dolor), zona: x.datos.zona }); },
       listo: (d, x) => { const e = buscar((d.deporte || {}).ultimos, 'huella', x.datos.huella); return !e || !e.falta; } },
   };
 
   function crearLista() {
     let xs = [], n = 0;
-    const clave = (accion, y) => [/^mov_(con|des)/.test(accion) ? 'mov' : accion.split('_')[0], y.huella || y.id || y.nombre || (y.organismo ? y.organismo + '|' + y.linea : '')].join(':');
+    const clave = (accion, y) => [/^mov_(con|des)/.test(accion) ? 'mov' : accion.split('_')[0], y.huella || y.id || y.cambio || y.nombre || (y.organismo ? y.organismo + '|' + y.linea : '')].join(':');
 
     // Devuelve null si eso mismo ya se está guardando: el segundo toque no hace nada.
     function crear(accion, datos, antes, ahora = Date.now()) {
@@ -101,7 +112,7 @@
     const quitar = (id) => { xs = xs.filter((x) => x.id !== id); };
     const buscarCambio = (cambio) => xs.find((x) => x.cambio === cambio && (x.estado === 'ok' || x.estado === 'absorbido'));
     const deshacer = (x) => { x.previo = x.estado; x.estado = 'deshaciendo'; };
-    const deshecho = (x, ahora = Date.now()) => { x.estado = 'deshecho'; x.en = ahora; };
+    const deshecho = (x, r, ahora = Date.now()) => { x.estado = 'deshecho'; x.rd = r || {}; x.en = ahora; };
     const noDeshecho = (x) => { x.estado = x.previo; };
 
     // Los datos tal como llegaron + lo que todavía no traen. pedidoEn = cuándo se pidieron.
@@ -124,6 +135,8 @@
           if (x.estado === 'deshaciendo' && T.pieza) { const f = T.pieza(d, x); if (f) f._guardando = 'Deshaciendo…'; }
         }
       });
+      ponerSaldos(d, xs);
+      xs.forEach((x) => { if (!op.soloFirmes && x.accion === 'cuentas_saldo' && x.estado === 'guardando') TIPOS.cuentas_saldo.poner(d, x); });
       return d;
     }
     // Llegaron datos: se sueltan los cambios que ya vienen incluidos.

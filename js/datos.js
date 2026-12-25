@@ -120,9 +120,11 @@
 
   // ---------- fondos ----------
   // El cerebro nuevo manda todos (fondosTodos) y los que dijiste que no (fondosFuera); el anterior, solo los 8 más cercanos.
+  const CERCA = 3;   // a la vista van los que elegiste y los 3 que cierran antes; el resto, en "Ver más"
   function fondos(p, ahora) {
     const abiertos = (p.fondosTodos || p.fondos || []).filter((f) => { const n = diasDe(f, ahora); return n != null && n >= 0; });
-    return { elegidos: abiertos.filter((f) => f.elegido), porDecidir: abiertos.filter((f) => !f.elegido), fuera: p.fondosFuera || [] };
+    const porDecidir = abiertos.filter((f) => !f.elegido).sort((a, b) => diasDe(a, ahora) - diasDe(b, ahora));
+    return { elegidos: abiertos.filter((f) => f.elegido), porDecidir, cerca: porDecidir.slice(0, CERCA), resto: porDecidir.slice(CERCA), fuera: p.fondosFuera || [] };
   }
 
   // ---------- cuentas ----------
@@ -134,7 +136,39 @@
     return { lista: xs, total: xs.reduce((a, c) => a + (Number(c.saldo) || 0), 0), fecha: fechas.length === xs.length && fechas.length ? Math.min(...fechas) : null };
   }
 
-  const api = { claveDia, fechaCorta, textoPaso, fondos, cuentas, diasHasta, diasDe, textoDias, grupoProyecto, separarProyectos, plazos, plazosCercanos, proximos, pasosPasados, esEntreno, agenda, prioridades, nombreEntreno, ritmo, signoMovimiento };
+  // ---------- saldos que se mueven solos ----------
+  const pesos = (n) => '$' + Math.abs(Math.round(n || 0)).toLocaleString('es-CL');
+  const juntar = (xs) => xs.join(' y ');
+  // Lo último que movió tus saldos, en palabras, con lo que se puede corregir de un toque.
+  function ultimoSaldo(f) {
+    const u = f && f.ultimoSaldo; if (!u) return null;
+    const ks = Object.keys(u.deltas || {}), sale = ks.filter((k) => u.deltas[k] < 0), entra = ks.filter((k) => u.deltas[k] > 0), nombre = u.tipo === 'movimiento_interno' ? 'Traspaso' : u.detalle && u.detalle !== 'Sin detalle' ? u.detalle : u.tipo === 'ingreso' ? 'Ingreso' : 'Gasto';
+    const de = juntar(sale.map((k) => (sale.length > 1 ? pesos(u.deltas[k]) + ' de ' : '') + k)), a = juntar(entra);
+    const n1 = pesos(sale.reduce((s, k) => s + u.deltas[k], 0)), n2 = pesos(entra.reduce((s, k) => s + u.deltas[k], 0));
+    let texto = sale.length && entra.length ? `salieron ${sale.length > 1 ? de : n1 + ' de ' + de} y entraron a ${a}.` : sale.length ? `salieron ${sale.length > 1 ? de : n1 + ' de ' + de}.` : entra.length ? `entraron ${n2} a ${a}.`
+      : u.porque === 'anterior' ? 'no movió tus saldos, porque es de antes de que los anotaras.' : u.porque === 'formula' ? 'no movió tus saldos, porque esa celda es una fórmula en tu planilla.' : u.falta ? '' : 'no movió tus saldos.';
+    if (u.falta) texto += (texto ? ' ' : '') + `No alcanzaba por ${pesos(u.falta)}: revisa cuánto tienes de verdad.`;
+    const T = { auto: 'Contarlo igual', ninguna: 'Ya estaba contado' };
+    return { cambio: u.cambio, nombre, texto, falta: u.falta || 0, _guardando: u._guardando, _error: u._error, _cambio: u._cambio, opciones: (u.opciones || []).map((p) => ({ parte: p, texto: T[p] || (sale.length ? `Que salga todo de ${p}` : `Dejarlo en ${p}`) })) };
+  }
+
+  // ---------- la división en % ----------
+  // Con el cerebro nuevo sale del Excel (f.division). Con el actual se calcula desde los topes: lo que no es tope es ahorro.
+  function division(f) {
+    const gs = (f && f.grupos) || [], usado = (id) => { const g = gs.find((x) => x.id === id); return g ? g.usado : null; };
+    let base, partes;
+    if (f && f.division) { base = f.division.base; partes = f.division.partes.map((p) => ({ ...p, parte: p.parte * 100 })); }
+    else {
+      const topes = gs.filter((g) => g.tope), c = ((f && f.cuentas) || []).find((x) => sinTildes(x.nombre) === 'ahorro'), ahorro = c ? Number(c.regla) || 0 : 0; if (!topes.length || ahorro >= 1) return null;
+      base = Math.round(topes.reduce((a, g) => a + g.tope, 0) / (1 - ahorro));
+      partes = topes.map((g) => ({ id: g.id, nombre: g.nombre, parte: g.tope / base * 100, monto: g.tope }));
+      if (ahorro) partes.push({ id: 'ahorro', nombre: c.nombre, parte: ahorro * 100, monto: Math.round(base * ahorro) });
+    }
+    partes = partes.map((p) => ({ ...p, parte: Math.round(p.parte * 10) / 10, usado: usado(p.id) })).sort((a, b) => (a.id === 'ahorro') - (b.id === 'ahorro'));
+    return { base, partes, suma: Math.round(partes.reduce((a, p) => a + p.parte, 0)), delExcel: !!f.division };
+  }
+
+  const api = { ultimoSaldo, division, claveDia, fechaCorta, textoPaso, fondos, cuentas, diasHasta, diasDe, textoDias, grupoProyecto, separarProyectos, plazos, plazosCercanos, proximos, pasosPasados, esEntreno, agenda, prioridades, nombreEntreno, ritmo, signoMovimiento };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.OrbitaDatos = api;
 })(typeof window !== 'undefined' ? window : globalThis);

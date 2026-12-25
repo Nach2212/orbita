@@ -123,9 +123,17 @@ small { display: block; font-size: 14px; color: var(--fg-2); }
 /* ---------- Finanzas y Proyectos ---------- */
 .saldo .sub { font-size: 15px; }
 .grupos li { padding: 12px 0; }
-.grupo-cab { display: flex; justify-content: space-between; gap: 12px; }
-.grupo-cab b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .grupos .sub { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
+/* la división en %: una sola barra con cada parte de su color, y la misma señal en la lista */
+.parte-0 { --c: #22D3EE; } .parte-1 { --c: #A78BFA; } .parte-2 { --c: #FBBF24; } .parte-3 { --c: #34D399; } .parte-4 { --c: #FB7185; } .parte-5 { --c: #8390A2; }
+.division { display: flex; gap: 3px; height: 34px; margin: 14px 0 6px; }
+.division i { flex: 1 1 0; min-width: 6px; overflow: hidden; background: var(--c); color: #030712; font-style: normal; font-weight: 600; font-size: 14px; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+.division i:first-child { border-radius: 10px 0 0 10px; } .division i:last-child { border-radius: 0 10px 10px 0; }
+.partes .cab { display: flex; align-items: baseline; gap: 10px; }
+.partes .cab::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--c, var(--fg-3)); }
+.partes .pct { color: var(--fg-2); font-variant-numeric: tabular-nums; } .partes .cab .monto { margin-left: auto; font-weight: 600; }
+.partes .sub { padding-left: 20px; } .sec.p-lila .partes .medidor:not(.alta) i:not(.exceso) { background: var(--c); }
+.ultimo-saldo { margin: 10px 0 0; padding: 10px 0 4px; border-top: 1px solid var(--linea); } .ultimo-saldo p { margin: 0; font-size: 15px; }
 .monto { font-weight: 500; font-variant-numeric: tabular-nums; }
 .plegables details { border-top: 1px solid var(--linea); }
 .plegables details:last-child { border-bottom: 1px solid var(--linea); }

@@ -97,7 +97,7 @@
           { titulo: 'Certamen', inicio: en(60 * 26), fin: en(60 * 28), todoElDia: false, calendario: 'Universidad' },
         ],
         ...(COMPLETO ? {
-          puede: ['cuentas_saldo', 'proyecto_paso', 'fondo_estado'],
+          puede: ['cuentas_saldo', 'proyecto_paso', 'fondo_estado'],   // el demo no mueve saldos solo
           prioridades: { fecha: window.OrbitaDatos.claveDia(Date.now()), estado: 'revisado', generado_por: 'Claude', lista: [
             { texto: 'Enviar anexos del fondo regional', motivo: 'Cierra en 2 días y falta la carta de apoyo.' },
             { texto: 'Trotar 5 km suave', motivo: 'Es el entreno del calendario y no tienes dolor.' },

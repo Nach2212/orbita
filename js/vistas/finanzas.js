@@ -1,30 +1,39 @@
-// ÓRBITA · Finanzas: avisos del banco por revisar, cuánto hay en cada cuenta, el mes, cobros y últimos movimientos.
-// Tu plata (cuentas) y tus topes (presupuesto) van separados: un tope no es plata que tengas.
+// ÓRBITA · Finanzas: avisos del banco por revisar, cuánto hay en cada cuenta, el mes, cobros, últimos movimientos y la división en %.
+// Tu plata (cuentas) y tu plan (la división) van separados: un tope no es plata que tengas.
 (function () {
   const U = window.OrbitaUI, D = window.OrbitaDatos, A = window.OrbitaAcciones, G = window.OrbitaGraficos;
 
   // ---------- cuánto hay en cada cuenta ----------
-  function cuentas(f, puede) {
+  // Lo último que se movió solo, con un toque para corregir de qué parte salió.
+  function ultimo(f) {
+    const u = D.ultimoSaldo(f); if (!u) return '';
+    return `<div class="ultimo-saldo"${U.atributosCambio(u)}><p>${U.esc(u.nombre)}: ${U.esc(u.texto)}</p>${u._guardando || u._error ? U.estadoCambio(u) : u.opciones.length ? `<span class="opciones">${u.opciones.map((o) => `<button class="enlace" data-a="repartir" data-parte="${U.esc(o.parte)}" data-de="${U.esc(u.cambio)}">${U.esc(o.texto)}</button>`).join('')}</span>` : ''}</div>`;
+  }
+  function cuentas(f, puede, solos) {
     const c = D.cuentas(f); if (!c.lista.length) return '';
-    const nota = c.fecha ? `Anotado el ${D.fechaCorta(c.fecha)}. No baja solo cuando gastas.` : 'Son los saldos que escribiste en tu planilla. No bajan solos cuando gastas.';
+    const nota = solos ? `Los anotaste el ${D.fechaCorta(c.fecha || Date.now())}. Desde ahí se mueven solos con lo que confirmas en la app. Lo que escribes a mano en el Excel no los mueve.` : c.fecha ? `Anotado el ${D.fechaCorta(c.fecha)}. No baja solo cuando gastas.` : 'Son los saldos que escribiste en tu planilla. No bajan solos cuando gastas.';
     return `<section class="sec cuentas"${U.atributosCambio(f).replace(' class="guardando"', '')}><h2>Cuánto tienes</h2><p class="cifra">${U.plata(c.total)}</p>
       <ul class="filas cortas">${c.lista.map((x) => `<li><span class="que">${U.esc(x.nombre)}${x.banco ? `<small>${U.esc(x.banco)}</small>` : ''}</span><b class="monto">${U.plata(x.saldo)}</b></li>`).join('')}</ul>
-      ${U.estadoCambio(f)}<p class="pie">${nota}${puede ? '' : ' Para corregirlos, cambia Saldo Actual en la hoja Dashboard.'}</p>
+      ${U.estadoCambio(f)}${solos && !f._guardando ? ultimo(f) : ''}<p class="pie">${nota}${puede ? '' : ' Para corregirlos, cambia Saldo Actual en la hoja Dashboard.'}</p>
       ${puede && !f._guardando ? '<p><button class="enlace" data-a="saldos">Corregir saldos</button></p>' : ''}</section>`;
   }
 
-  // ---------- presupuesto: topes que se puso él, en palabras ----------
-  function grupo(g, conIngresos) {
-    const pasado = g.usado - g.tope, dice = !g.tope ? `Gastaste ${U.plata(g.usado)}. No tiene tope.` : !g.usado ? `Nada gastado. Tu tope es ${U.plata(g.tope)}.`
-      : `Gastaste ${U.plata(g.usado)} y tu tope es ${U.plata(g.tope)}.${conIngresos && pasado > 0 ? ` Son ${U.plata(pasado)} más.` : ''}`;
+  // ---------- presupuesto: cómo divide su plata, en % y pesos, y cuánto va gastado de cada parte ----------
+  const n1 = (x) => String(x).replace('.', ',');
+  function parte(p, i, conIngresos) {
+    const u = p.usado, pasado = u - p.monto, dice = p.id === 'ahorro' ? 'Para guardar.' : !u ? 'Nada gastado.' : `Gastaste ${U.plata(u)}${conIngresos && pasado > 0 ? `, ${U.plata(pasado)} más que tu tope` : ''}.`;
     // sin ingresos anotados el tope no dice mucho: queda solo la frase, sin barra en rojo
-    const dibujo = conIngresos && g.tope && g.usado ? G.medidor(g) : '';
-    return `<li><b>${U.esc(g.nombre)}</b>${dibujo}<p class="sub">${dice}</p></li>`;
+    return `<li class="parte-${i}"><span class="cab"><b>${U.esc(p.nombre)}</b><span class="pct">${n1(p.parte)} %</span><b class="monto">${U.plata(p.monto)}</b></span>${conIngresos && u && p.monto ? G.medidor({ nombre: p.nombre, usado: u, tope: p.monto }) : ''}<p class="sub">${dice}</p></li>`;
   }
+  const PARTE = { basico: 0, ocio: 1, lab: 2, ahorro: 3 };
   function presupuesto(f) {
-    const gs = (f.grupos || []).filter((g) => g.tope || g.usado); if (!gs.length) return '';
-    return `<section class="sec p-lila"><h2>Presupuesto</h2><p class="sub">Cuánto te propusiste gastar como máximo al mes. No es plata que tengas en una cuenta.</p>
-      <ul class="grupos">${gs.map((g) => grupo(g, f.ingresos > 0)).join('')}</ul></section>`;
+    const d = D.division(f); if (!d) return '';
+    const color = (p, i) => (p.id in PARTE ? PARTE[p.id] : 4 + (i % 2)), fuera = (f.grupos || []).filter((g) => g.usado && !d.partes.some((p) => p.id === g.id));
+    return `<section class="sec p-lila"><h2>Presupuesto<span class="dato">${U.plata(d.base)} al mes</span></h2>
+      <p class="sub">Así divides tu plata del mes.</p>
+      <div class="division" role="img" aria-label="${U.esc(d.partes.map((p) => `${p.nombre} ${n1(p.parte)} %`).join(', '))}">${d.partes.map((p, i) => `<i class="parte-${color(p, i)}" style="flex-grow:${p.parte}"><span>${n1(p.parte)}%</span></i>`).join('')}</div>
+      <ul class="grupos partes">${d.partes.map((p, i) => parte(p, color(p, i), f.ingresos > 0)).join('')}${fuera.map((g) => `<li><span class="cab"><b>${U.esc(g.nombre)}</b></span><p class="sub">Gastaste ${U.plata(g.usado)}. No tiene parte en tu división.</p></li>`).join('')}</ul>
+      <p class="pie">Es tu plan para el mes, no la plata que tienes en cada cuenta.${d.suma !== 100 ? ` Tus partes suman ${d.suma} %.` : ''}${d.delExcel ? ' Los % se cambian en tu hoja Dashboard, columna Regla.' : ''}</p></section>`;
   }
 
   function mes(f, debes) {
@@ -47,7 +56,7 @@
     const f = new Date(m.fecha), interno = m.tipo === 'movimiento_interno', medias = m.estado === 'escribiendo';
     const que = interno ? 'De ' + CUENTA[m.cuenta_origen] + ' a ' + CUENTA[m.cuenta_destino] : m.comercio || (m.estado === 'sin_clasificar' ? 'Sin clasificar' : 'Sin detalle');
     const detalle = medias ? 'Quedó a medias: revisa si ya está en tu planilla' : m.estado === 'sin_clasificar' ? m.texto : interno ? 'Entre tus cuentas' : [CUENTA[m.cuenta], m.categoria].filter(Boolean).join(', ');
-    const listo = !medias && m.monto && (interno || (m.tipo && m.categoria));
+    const listo = !medias && m.monto && !A.pideParte(m) && (interno || (m.tipo && m.categoria));
     return `<li data-huella="${U.esc(m.huella)}"${U.atributosCambio(m)}><span class="cuando">${f.getDate()}/${f.getMonth() + 1}</span><span class="que">${U.esc(que)}<small>${U.esc(detalle)}</small></span>
       <b class="monto ${m.tipo === 'ingreso' ? 'lv-ok' : ''}">${m.monto ? D.signoMovimiento(m.tipo) + U.plata(m.monto) : ''}</b>
       ${m._guardando || m._error ? U.estadoCambio(m) : medias ? '' : `<span class="opciones">${listo ? '<button class="enlace" data-a="confirmar">Confirmar</button>' : ''}<button class="enlace" data-a="revisar">${listo ? 'Cambiar' : 'Completar'}</button><button class="enlace tenue" data-a="descartar">Descartar</button></span>`}</li>`;
@@ -76,6 +85,7 @@
       if (a === 'anotar') A.anotar(cats);
       if (a === 'cobro') A.cobroNuevo();
       if (a === 'saldos') A.saldos(D.cuentas(d.finanzas).lista);
+      if (a === 'repartir') A.tocar('saldo_repartir', { cambio: el.dataset.de, parte: el.dataset.parte }, 'Saldos corregidos');
       if (a === 'revisar') A.revisar(m, cats);
       if (a === 'confirmar') A.tocar('mov_confirmar', { huella: m.huella }, 'Anotado en tu mes');
       if (a === 'descartar') A.tocar('mov_descartar', { huella: m.huella }, 'Descartado');
@@ -89,10 +99,10 @@
     escuchar(v, d);
     if (!f || !f.ok) { v.innerHTML = `<header class="titulo"><h1>Finanzas</h1></header>${bandeja(d.movimientos)}${U.falta('Tus finanzas necesitan algo', f && f.falta)}${cobros(d.cobros)}`; return; }
     const debes = d.movimientos && d.movimientos.debes;
-    const total = f.gastos || 1, { ultimos = [], categorias = [], historia = [] } = f, puede = (d.puede || []).includes('cuentas_saldo');
+    const total = f.gastos || 1, { ultimos = [], categorias = [], historia = [] } = f, puede = (d.puede || []).includes('cuentas_saldo'), solos = (d.puede || []).includes('saldos_solos');
     v.innerHTML = `<header class="titulo"><h1>Finanzas</h1><p>${U.esc(f.mes)}, día ${f.dia} de ${f.diasMes}</p></header>
       ${d.movimientos && (!d.movimientos.ok || d.movimientos.pendientes.length) ? bandeja(d.movimientos) : ''}
-      <div class="dos">${cuentas(f, puede)}${mes(f, debes)}</div>
+      <div class="dos">${cuentas(f, puede, solos)}${mes(f, debes)}</div>
       ${categorias.length ? `<section class="sec p-rosa"><h2>En qué se fue<span class="dato">${U.plata(f.gastos)}</span></h2>${G.barras(categorias.slice(0, 7), total)}</section>` : ''}
       <div class="dos">${cobros(d.cobros)}
         <section class="sec p-gris"><h2>Últimos movimientos</h2>${ultimos.length ? `<ul class="filas cortas">${ultimos.slice(0, 5).map(movimiento).join('')}</ul>` : '<p class="vacio">Sin movimientos este mes.</p>'}

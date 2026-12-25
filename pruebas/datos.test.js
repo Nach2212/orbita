@@ -91,3 +91,22 @@ test('cuentas: total, banco de cada una y fecha solo si se sabe la de todas', ()
   assert.equal(c.total, 5000); assert.equal(c.fecha, 5); assert.deepEqual(c.lista.map((x) => x.banco), ['Mercado Pago', 'BICE']);
   assert.equal(D.cuentas({ cuentas: [{ nombre: 'Básico', saldo: 1 }] }).fecha, null); assert.equal(D.cuentas(null).total, 0);
 });
+
+// ---------- 3.6: división en %, saldos solos y fondos cortos ----------
+const TOPES = { cuentas: [{ nombre: 'Básico', regla: 0.5, saldo: 1 }, { nombre: 'Ocio', regla: 0.3, saldo: 1 }, { nombre: 'Ahorro', regla: 0.2, saldo: 1 }],
+  grupos: [{ id: 'basico', nombre: 'Básico', tope: 50000, usado: 10 }, { id: 'ocio', nombre: 'Ocio', tope: 20000, usado: 0 }, { id: 'lab', nombre: 'Lab', tope: 10000, usado: 0 }] };
+test('división: con el cerebro actual sale de los topes; con el nuevo, del Excel; ahorro va al final', () => {
+  const d = D.division(TOPES); assert.equal(d.base, 100000); assert.deepEqual(d.partes.map((p) => [p.id, p.parte, p.monto]), [['basico', 50, 50000], ['ocio', 20, 20000], ['lab', 10, 10000], ['ahorro', 20, 20000]]); assert.equal(d.suma, 100);
+  const e = D.division({ ...TOPES, division: { base: 1000, partes: [{ id: 'ahorro', nombre: 'Ahorro', parte: 0.125, monto: 125 }, { id: 'basico', nombre: 'Básico', parte: 0.5, monto: 500 }] } });
+  assert.deepEqual(e.partes.map((p) => [p.id, p.parte, p.usado]), [['basico', 50, 10], ['ahorro', 12.5, null]]); assert.equal(e.suma, 63); assert.equal(D.division({ grupos: [] }), null);
+});
+test('último saldo movido: en palabras y con lo que se puede corregir', () => {
+  const t = (u) => D.ultimoSaldo({ ultimoSaldo: { cambio: 'x', detalle: 'Café', tipo: 'gasto', deltas: {}, opciones: [], ...u } });
+  assert.equal(t({ deltas: { Ocio: -500 } }).texto, 'salieron $500 de Ocio.'); const dos = t({ deltas: { 'Básico': -1000, Ahorro: -4000 }, opciones: ['Ahorro'] }); assert.equal(dos.texto, 'salieron $1.000 de Básico y $4.000 de Ahorro.'); assert.equal(dos.opciones[0].texto, 'Que salga todo de Ahorro');
+  const i = t({ tipo: 'ingreso', deltas: { 'Básico': 900 }, opciones: ['Ahorro'] }); assert.equal(i.texto, 'entraron $900 a Básico.'); assert.equal(i.opciones[0].texto, 'Dejarlo en Ahorro');
+  assert.match(t({ porque: 'anterior', opciones: ['auto'] }).texto, /antes de que los anotaras/); assert.match(t({ deltas: { Ocio: -500 }, falta: 300 }).texto, /No alcanzaba por \$300/); assert.equal(D.ultimoSaldo({}), null);
+});
+test('fondos: a la vista los elegidos y los 3 que cierran antes, el resto en Ver más', () => {
+  const h = Date.now(), f = (n, elegido) => ({ organismo: 'F' + n, fecha: h + n * 864e5, elegido });
+  const r = D.fondos({ fondosTodos: [f(50, true), f(9), f(3), f(30), f(20), f(5)] }, h); assert.deepEqual([r.elegidos, r.cerca, r.resto].map((xs) => xs.map((x) => x.organismo)), [['F50'], ['F3', 'F5', 'F9'], ['F20', 'F30']]);
+});

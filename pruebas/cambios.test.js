@@ -27,7 +27,7 @@ test('deshacer lo que los datos ya traían: vuelve a la lista y se resta', () =>
   const { K, x } = empezar('mov_confirmar', { huella: 'h1' }); K.ok(x, { cambio: 'b1' }, T(3));
   const nuevo = base(); nuevo.movimientos.pendientes.shift(); nuevo.finanzas.gastos = 6000; nuevo.finanzas.categorias[0].monto = 6000; K.llego(nuevo, T(4), T(5));
   K.deshacer(K.buscarCambio('b1')); let d = K.aplicar(nuevo); a.equal(d.movimientos.pendientes[0]._guardando, 'Deshaciendo…'); a.equal(d.finanzas.gastos, 1000);
-  K.noDeshecho(x); a.equal(K.aplicar(nuevo).finanzas.gastos, 6000); K.deshacer(x); K.deshecho(x, T(6)); K.llego(base(), T(7), T(8)); a.equal(K.aplicar(base()).finanzas.gastos, 1000);
+  K.noDeshecho(x); a.equal(K.aplicar(nuevo).finanzas.gastos, 6000); K.deshacer(x); K.deshecho(x, {}, T(6)); K.llego(base(), T(7), T(8)); a.equal(K.aplicar(base()).finanzas.gastos, 1000);
 });
 test('si falla, vuelve atrás, lo dice en la fila y se puede intentar de nuevo', () => {
   const { K, crudo, x } = empezar('cobro_pagado', { id: 'c1' }); K.falla(x, 'Sin señal', T(2)); const c = K.aplicar(crudo).cobros.pendientes[0];
@@ -46,4 +46,14 @@ test('proyecto, paso, fondo y saldos se ven al tiro y vuelven si fallan', () => 
 });
 test('lo que resolviste en la notificación después de pedir los datos no se muestra', () => {
   const d = base(); a.equal(C.sinRevisados(d, [{ huella: 'h1', t: T(5) }], T(0)).movimientos.total, 1); a.equal(C.sinRevisados(d, [{ huella: 'h1', t: T(5) }], T(9)).movimientos.total, 2);
+});
+
+// ---------- saldos que se mueven solos ----------
+test('saldos: manda la respuesta más nueva del cerebro, también al deshacer; sin respuesta no se inventan', () => {
+  const K = C.crearLista(), d = { finanzas: { ok: true, gastos: 0, ingresos: 0, ultimos: [], categorias: [], grupos: [], cuentas: [{ nombre: 'Ocio', saldo: 100 }] }, movimientos: { pendientes: [] } };
+  const ver = () => K.aplicar(d).finanzas, x = K.crear('mov_manual', { tipo: 'gasto', monto: 10, categoria: 'Ocio' }, null, 1); a.equal(ver().cuentas[0].saldo, 100);
+  K.ok(x, { cambio: 'c1', saldo: { cuentas: { Ocio: 90 }, ultimo: { cambio: 'c1' } } }, 2); a.equal(ver().cuentas[0].saldo, 90); a.equal(ver().ultimoSaldo.cambio, 'c1');
+  const y = K.crear('mov_manual', { tipo: 'gasto', monto: 20, categoria: 'Ocio' }, null, 3); K.ok(y, { cambio: 'c2', saldo: { cuentas: { Ocio: 70 }, ultimo: { cambio: 'c2' } } }, 4); a.equal(ver().cuentas[0].saldo, 70);
+  K.deshacer(x); a.equal(ver().cuentas[0].saldo, 70); K.deshecho(x, { saldo: { cuentas: { Ocio: 80 }, ultimo: null } }, 5); a.equal(ver().cuentas[0].saldo, 80); a.equal(ver().ultimoSaldo, null);
+  const z = K.crear('cuentas_saldo', { saldos: { Ocio: 500 } }, [], 6); a.equal(ver().cuentas[0].saldo, 500); K.ok(z, {}, 7); a.equal(ver().cuentas[0].saldo, 500);
 });

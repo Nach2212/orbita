@@ -38,8 +38,8 @@
     const x = K.buscarCambio(id);
     if (x) { K.deshacer(x); app.repintar(); }
     try {
-      await API.accion('deshacer', { id });
-      if (x) K.deshecho(x);
+      const r = await API.accion('deshacer', { id });
+      if (x) K.deshecho(x, r);
       U.toast('Deshecho');
     } catch (e) {
       if (e.codigo === 'ya_deshecho') { if (x) K.deshecho(x); } else if (x) K.noDeshecho(x);
@@ -58,6 +58,16 @@
   }
 
   const monto = (x) => (Number(x.monto) > 0 ? '' : 'Escribe el monto.');
+  // Mercado Pago guarda dos partes (Básico y Ahorro): cuando entra plata, él dice en cuál queda. Solo si el cerebro mueve los saldos.
+  function partesMP() {
+    const d = app.datos() || {}; if (!(d.puede || []).includes('saldos_solos')) return [];
+    const xs = D.cuentas(d.finanzas).lista.filter((c) => c.banco === 'Mercado Pago').map((c) => c.nombre); return xs.length > 1 ? xs : [];
+  }
+  const entraMP = (x, cuenta) => (x.tipo === 'ingreso' ? (x.cuenta || cuenta) === 'mercado_pago' : x.tipo === 'movimiento_interno' && x.cuenta_destino === 'mercado_pago');
+  const pideParte = (m) => partesMP().length > 1 && entraMP(m, m.cuenta);
+  const dondeQueda = (v, cuenta) => { const xs = partesMP(); return xs.length ? [{ id: 'parte', nombre: '¿Dónde queda?', opciones: [['', 'Elige una']].concat(xs.map((n) => [n, n])), valor: v.parte || '', si: (x) => entraMP(x, cuenta) }] : []; };
+  const conParte = (x, cuenta) => { const y = { ...x }; if (!entraMP(x, cuenta)) delete y.parte; return y; };
+  const faltaParte = (x, cuenta) => ('parte' in x && !x.parte && entraMP(x, cuenta) ? 'Elige dónde queda la plata.' : '');
   const movimientoListo = (x) => monto(x) || (x.tipo !== 'movimiento_interno' && !x.categoria ? 'Elige una categoría.' : x.tipo === 'movimiento_interno' && x.cuenta_origen === x.cuenta_destino ? 'Elige dos cuentas distintas.' : '');
 
   // ---------- movimientos ----------
@@ -70,11 +80,11 @@
     { id: 'cuenta_origen', nombre: 'Salió de', opciones: CUENTAS, valor: m.cuenta_origen || 'mercado_pago', si: (x) => x.tipo === 'movimiento_interno' },
     { id: 'cuenta_destino', nombre: 'Entró a', opciones: CUENTAS, valor: m.cuenta_destino || 'bice', si: (x) => x.tipo === 'movimiento_interno' }];
 
-  const revisar = (m, cats, y = {}) => { const v = { ...m, ...y, comercio: y.descripcion || m.comercio }; U.formulario({ titulo: 'Revisar movimiento', nota: m.texto, campos: camposMovimiento(v, cats).concat(deQueCuenta(v)), si: 'Confirmar', otra: 'Descartar', validar: movimientoListo,
-    enviar: (x) => hacer('mov_confirmar', { ...x, huella: m.huella }, 'Anotado en tu mes', { abrir: (z) => revisar(m, cats, z) }), alOtra: () => hacer('mov_descartar', { huella: m.huella }, 'Descartado') }); };
-  const anotar = (cats, y = {}) => { const v = { ...y, comercio: y.descripcion }; U.formulario({ titulo: 'Anotar movimiento', si: 'Anotar', validar: movimientoListo,
-    campos: camposMovimiento(v, cats).concat([{ id: 'cuenta', nombre: 'Cuenta', opciones: CUENTAS, valor: y.cuenta || 'mercado_pago', si: (x) => x.tipo !== 'movimiento_interno' }], deQueCuenta(v), [{ id: 'fecha', nombre: 'Fecha', tipo: 'date', valor: y.fecha || D.claveDia(Date.now()) }]),
-    enviar: (x) => hacer('mov_manual', x, 'Anotado en tu mes', { abrir: (z) => anotar(cats, z) }) }); };
+  const revisar = (m, cats, y = {}) => { const v = { ...m, ...y, comercio: y.descripcion || m.comercio }; U.formulario({ titulo: 'Revisar movimiento', nota: m.texto, campos: camposMovimiento(v, cats).concat(deQueCuenta(v), dondeQueda(v, m.cuenta)), si: 'Confirmar', otra: 'Descartar', validar: (x) => movimientoListo(x) || faltaParte(x, m.cuenta),
+    enviar: (x) => hacer('mov_confirmar', { ...conParte(x, m.cuenta), huella: m.huella }, 'Anotado en tu mes', { abrir: (z) => revisar(m, cats, z) }), alOtra: () => hacer('mov_descartar', { huella: m.huella }, 'Descartado') }); };
+  const anotar = (cats, y = {}) => { const v = { ...y, comercio: y.descripcion }; U.formulario({ titulo: 'Anotar movimiento', si: 'Anotar', validar: (x) => movimientoListo(x) || faltaParte(x),
+    campos: camposMovimiento(v, cats).concat([{ id: 'cuenta', nombre: 'Cuenta', opciones: CUENTAS, valor: y.cuenta || 'mercado_pago', si: (x) => x.tipo !== 'movimiento_interno' }], deQueCuenta(v), dondeQueda(v), [{ id: 'fecha', nombre: 'Fecha', tipo: 'date', valor: y.fecha || D.claveDia(Date.now()) }]),
+    enviar: (x) => hacer('mov_manual', conParte(x), 'Anotado en tu mes', { abrir: (z) => anotar(cats, z) }) }); };
 
   // Los saldos se escriben a mano: aquí se corrigen todos de una vez.
   const saldos = (cuentas, y) => U.formulario({ titulo: 'Corregir saldos', nota: 'Mira cuánto hay hoy en cada cuenta y escríbelo. Se guarda en tu planilla.', si: 'Guardar',
@@ -111,5 +121,5 @@
       enviar: (x) => hacer('entreno_completar', { ...x, huella: e.huella }, 'Entreno registrado') });
   }
 
-  window.OrbitaAcciones = { alCambiar(x) { app = x; }, tocar, deshacer, tocarFalla, revisar, anotar, saldos, cobroNuevo, proyecto, paso, pasoHecho, fondo, completarEntreno };
+  window.OrbitaAcciones = { alCambiar(x) { app = x; }, tocar, deshacer, tocarFalla, pideParte, revisar, anotar, saldos, cobroNuevo, proyecto, paso, pasoHecho, fondo, completarEntreno };
 })();

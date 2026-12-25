@@ -28,8 +28,8 @@
     const abiertos = f.elegidos.concat(f.porDecidir);
     return `<section class="sec p-ambar"><h2>Fondos</h2>${abiertos.length ? G.tiempo(abiertos.map((x) => ({ dias: D.diasDe(x, ahora), texto: x.organismo })), ahora) : '<p class="vacio">No hay fondos abiertos con fecha.</p>'}
       ${f.elegidos.length ? `<h3>Vas a postular</h3>${lista(f.elegidos, 'elegido')}` : ''}
-      ${f.porDecidir.length ? `${puedeFondo ? `<h3>Por decidir, ${f.porDecidir.length}</h3>` : ''}${lista(f.porDecidir, '')}` : ''}
-      ${f.fuera.length ? `<div class="plegables"><details data-plegable="fuera"><summary>No vas a postular <span>${f.fuera.length}</span></summary>${lista(f.fuera, 'fuera')}</details></div>` : ''}</section>`;
+      ${f.cerca.length ? `${puedeFondo || f.elegidos.length ? '<h3>Los que cierran antes</h3>' : ''}${lista(f.cerca, '')}` : ''}
+      ${f.resto.length || f.fuera.length ? `<div class="plegables">${f.resto.length ? `<details data-plegable="mas-fondos"><summary>Ver más <span>${f.resto.length}</span></summary>${lista(f.resto, '')}</details>` : ''}${f.fuera.length ? `<details data-plegable="fuera"><summary>No vas a postular <span>${f.fuera.length}</span></summary>${lista(f.fuera, 'fuera')}</details>` : ''}</div>` : ''}</section>`;
   }
   const grupo = (id, titulo, xs) => (xs.length ? `<details data-plegable="${id}"><summary>${titulo} <span>${xs.length}</span></summary>
       <ul class="filas">${xs.map((x) => `<li${U.atributosCambio(x)}><span class="que">${id === 'ideas' ? U.esc(x.nombre) : nombre(x, id)}${x.disciplina ? `<small>${U.esc(x.disciplina)}</small>` : ''}${U.estadoCambio(x)}</span></li>`).join('')}</ul></details>` : '');
