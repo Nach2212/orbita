@@ -53,6 +53,24 @@ class AvisosOrbitaTest {
         assertTrue(!AvisosOrbita.vencido(a.copy(vence = 0), 2000))
     }
 
+    private fun uno(titulo: String, texto: String, tema: String) =
+        AvisosOrbita.leer("{\"ok\":true,\"avisos\":[{\"id\":\"z\",\"titulo\":\"$titulo\",\"texto\":\"$texto\",\"tema\":\"$tema\"}]}")[0]
+
+    @Test
+    fun cadaAvisoAbreSuLugar() {
+        // tal como llega hoy del cerebro publicado (versión 15)
+        val a = uno("Revisa tus datos", "Hay 3 cosas que no calzan. Están en la pestaña Revisión.", "otro")
+        assertEquals("revisar", AvisosOrbita.destino(a))
+        assertEquals("Hay 3 cosas que no calzan. Toca para ver cuáles son y qué hacer.", a.texto)
+        assertEquals("revisar", AvisosOrbita.destino(uno("3 cosas no calzan", "x", "revision")))
+        val f = uno("Órbita necesita atención", "Una fuente lleva más de 24 horas sin datos. Revisa Órbita.", "fuentes")
+        assertEquals("estado", AvisosOrbita.destino(f))
+        assertTrue(f.texto.endsWith("Toca para ver cuál."))
+        val esperado = mapOf("plan" to "ejercicio", "respuesta" to "ejercicio", "plazo" to "proyectos/fondos", "ocio" to "finanzas", "cierre" to "finanzas",
+            "mes" to "finanzas", "aire" to "casa", "aparato" to "casa", "prioridades" to "hoy", "prueba" to "hoy", "" to "hoy")
+        esperado.forEach { (tema, vista) -> assertEquals(tema, vista, AvisosOrbita.destino(uno("t", "x", tema))) }
+    }
+
     @Test
     fun soloAbreEnlacesDeGoogle() {
         assertEquals("https://docs.google.com/spreadsheets/d/abc/edit#gid=1", AvisosOrbita.enlaceSeguro("https://docs.google.com/spreadsheets/d/abc/edit#gid=1"))

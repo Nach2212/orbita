@@ -42,7 +42,7 @@ object AvisosOrbita {
 
     data class Boton(val texto: String, val accion: String, val datos: String)
     data class Aviso(val id: String, val titulo: String, val texto: String, val prioridad: String, val botones: List<Boton>,
-                     val vence: Long = 0, val enlace: String = "")
+                     val vence: Long = 0, val enlace: String = "", val tema: String = "")
 
     /** Lee la respuesta de avisos_pendientes. Lo que venga mal armado se salta; botones de otras acciones se descartan. */
     fun leer(json: String): List<Aviso> {
@@ -60,9 +60,25 @@ object AvisosOrbita {
                 else Boton(texto.take(30), accion, (b.optJSONObject("datos") ?: JSONObject()).toString())
             }.take(3)                                              // Android muestra hasta 3 botones
             Aviso(id.take(80), o.optString("titulo").trim().ifEmpty { "Órbita" }.take(80), o.optString("texto").trim().take(500),
-                o.optString("prioridad"), botones, o.optLong("vence", 0L), enlaceSeguro(o.optString("enlace")))
+                o.optString("prioridad"), botones, o.optLong("vence", 0L), enlaceSeguro(o.optString("enlace")), o.optString("tema")).let(::explicar)
         }
     }
+
+    /** A qué parte de la app lleva cada aviso al tocarlo. */
+    fun destino(a: Aviso): String = when {
+        a.tema == "revision" || a.titulo.startsWith("Revisa tus datos") -> "revisar"
+        a.tema == "plan" || a.tema == "respuesta" -> "ejercicio"
+        a.tema == "plazo" -> "proyectos/fondos"
+        a.tema == "ocio" || a.tema == "cierre" || a.tema == "mes" -> "finanzas"
+        a.tema == "aire" || a.tema == "aparato" -> "casa"
+        a.tema == "fuentes" -> "estado"
+        else -> "hoy"
+    }
+
+    /** El cerebro publicado mandaba a mirar una planilla o "Órbita", sin decir más. Ahora el toque abre la explicación. */
+    fun explicar(a: Aviso): Aviso = a.copy(texto = a.texto
+        .replace("Están en la pestaña Revisión.", "Toca para ver cuáles son y qué hacer.")
+        .replace("sin datos. Revisa Órbita.", "sin datos. Toca para ver cuál."))
 
     /** ids nuevos según lo ya mostrado en este celular. */
     fun nuevos(avisos: List<Aviso>, yaMostrados: Set<String>) = avisos.filter { it.id !in yaMostrados }
@@ -123,7 +139,7 @@ object AvisosOrbita {
         nm.createNotificationChannel(NotificationChannel(CANAL_URGENTE, "Avisos urgentes de Órbita", NotificationManager.IMPORTANCE_HIGH))
         val canal = if (urgente) CANAL_URGENTE else CANAL
         val n = codigo(a.id)
-        val abrir = if (a.enlace.isNotEmpty()) Intent(Intent.ACTION_VIEW, android.net.Uri.parse(a.enlace)) else OrbitaActivity.abrir(context, "hoy")
+        val abrir = if (a.enlace.isNotEmpty()) Intent(Intent.ACTION_VIEW, android.net.Uri.parse(a.enlace)) else OrbitaActivity.abrir(context, destino(a)).setAction("aviso:" + a.id)
         val publica = NotificationCompat.Builder(context, canal).setSmallIcon(R.drawable.aviso).setContentTitle("Aviso de Órbita").build()
         val b = NotificationCompat.Builder(context, canal)
             .setSmallIcon(R.drawable.aviso)

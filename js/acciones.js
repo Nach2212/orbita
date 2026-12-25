@@ -126,5 +126,11 @@
       enviar: (x) => hacer('entreno_completar', { ...x, huella: e.huella }, 'Entreno registrado') });
   }
 
-  window.OrbitaAcciones = { alCambiar(x) { app = x; }, tocar, deshacer, tocarFalla, pideParte, revisar, anotar, saldos, cobroNuevo, proyecto, paso, pasoHecho, fondo, completarEntreno, entrenoHecho };
+  // El cerebro mira todo de nuevo. No cambia nada tuyo.
+  async function revisarDatos() {
+    try { const r = await API.accion('revisar_datos', {}); U.toast(r.detalle || 'Revisado'); } catch (e) { U.toast(e.codigo ? e.message : 'No hubo señal. Intenta de nuevo.'); }
+    app.guardado();
+  }
+
+  window.OrbitaAcciones = { revisarDatos, alCambiar(x) { app = x; }, tocar, deshacer, tocarFalla, pideParte, revisar, anotar, saldos, cobroNuevo, proyecto, paso, pasoHecho, fondo, completarEntreno, entrenoHecho };
 })();

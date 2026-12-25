@@ -71,7 +71,8 @@
   }
 
   function resto(d) {
-    const filas = [], m = d.movimientos;
+    const filas = [], m = d.movimientos, n = D.porRevisar(d).cosas.length;
+    if (n) filas.push(['revisar', 'Por revisar', n === 1 ? '1 cosa no calza' : n + ' cosas no calzan', 'lv-warn']);
     if (m && m.total) filas.push(['finanzas', 'Avisos del banco', m.total + ' por revisar', 'lv-warn']);
     (d.aparatos || []).filter((a) => a.calibrar).forEach((a) => filas.push(['casa', a.nombre, 'ventila fuerte esta semana', 'lv-warn']));
     if (d.finanzas && !d.finanzas.ok) filas.push(['finanzas', 'Finanzas', d.finanzas.falta || 'sin datos', '']);

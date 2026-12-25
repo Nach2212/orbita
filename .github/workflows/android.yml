@@ -74,7 +74,7 @@ jobs:
       - name: Nombre del APK
         run: |
           APK=$(ls android/app/build/outputs/apk/completa/release/*.apk | head -1)
-          NOMBRE="Orbita-3.7-$(TZ=America/Santiago date +%Y-%m-%d)-${GITHUB_RUN_NUMBER}-${FIRMA}.apk"
+          NOMBRE="Orbita-3.8-$(TZ=America/Santiago date +%Y-%m-%d)-${GITHUB_RUN_NUMBER}-${FIRMA}.apk"
           mkdir -p salida && cp "$APK" "salida/$NOMBRE"
           echo "NOMBRE=$NOMBRE" >> "$GITHUB_ENV"
           echo "::notice::APK listo: $NOMBRE ($(sha256sum "salida/$NOMBRE" | cut -c1-16))"

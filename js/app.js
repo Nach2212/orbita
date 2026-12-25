@@ -20,12 +20,13 @@
     { id: 'ejercicio', nombre: 'Ejercicio', activo: () => !!(datos && datos.deporte), pintar: V.ejercicio },   // aparece cuando el cerebro nuevo está publicado
     { id: 'proyectos', nombre: 'Proyectos', activo: true, pintar: V.proyectos },
     { id: 'estado', nombre: 'Estado', activo: true, oculto: true, pintar: V.estado },   // se llega desde Hoy
+    { id: 'revisar', nombre: 'Por revisar', activo: true, oculto: true, pintar: V.revisar },   // se llega desde Hoy y desde el aviso
   ];
   const activos = () => MODULOS.filter((m) => (typeof m.activo === 'function' ? m.activo() : m.activo));
 
   // crudo = lo último que mandó el cerebro; datos = eso más los cambios que todavía no trae (js/cambios.js)
   let crudo = null, datos = null, pedidoEn = 0, ultimaOk = 0, cargando = false, otraVez = null, ultimoError = '';
-  const LO_QUE_CAMBIA = ['finanzas', 'movimientos', 'cobros', 'proyectos', 'deporte', 'cambios'];
+  const LO_QUE_CAMBIA = ['finanzas', 'movimientos', 'cobros', 'proyectos', 'deporte', 'cambios', 'revision'];
   const armar = () => { datos = crudo && K.aplicar(K.sinRevisados(crudo, API.revisados(), pedidoEn)); };
   function repintar() { armar(); pintar(); pintarSync(); }
 
@@ -65,7 +66,7 @@
     if (yaDentro) { refrescar(); return; }   // al volver a entrar no se duplican los relojes ni los eventos
     yaDentro = true;
     pintarNav();
-    window.addEventListener('hashchange', () => { pintarNav(); entrar(); $('#vista').focus({ preventScroll: true }); window.scrollTo(0, 0); });
+    window.addEventListener('hashchange', () => { pintarNav(); entrar(); $('#vista').focus({ preventScroll: true }); window.scrollTo(0, 0); alAncla(); });
     $('#refrescar').onclick = () => refrescar(true);
     A.alCambiar({ datos: () => datos, repintar, guardado: () => { if (crudo) API.recordar(K.aplicar(crudo, { soloFirmes: true }), pedidoEn); refrescar(false, true); } });
     document.addEventListener('visibilitychange', () => { if (!document.hidden && datos) repintar(); if (Date.now() - ultimaOk > 30e3) refrescarSolo(); });
@@ -73,13 +74,16 @@
     setInterval(pintarSync, 30e3);
     const m = API.memoria();
     if (m) {   // lo guardado puede ser de una versión anterior: si no se puede mostrar, igual se piden los datos nuevos
-      try { crudo = m.datos; pedidoEn = m.pedidoEn; armar(); pintarNav(); entrar(); } catch (e) { API.olvidarMemoria(); crudo = datos = null; console.error(e); }
+      try { crudo = m.datos; pedidoEn = m.pedidoEn; armar(); pintarNav(); entrar(); alAncla(); } catch (e) { API.olvidarMemoria(); crudo = datos = null; console.error(e); }
     }
     if (!datos) pintar();
     refrescar();
   }
 
-  const moduloActual = () => activos().find((m) => '#' + m.id === location.hash) || activos()[0];
+  // "#proyectos/fondos" abre Proyectos en la parte de Fondos (así llega un aviso de plazo)
+  const [seccion, ancla] = [() => location.hash.slice(1).split('/')[0], () => location.hash.split('/')[1]];
+  const moduloActual = () => activos().find((m) => m.id === seccion()) || activos()[0];
+  function alAncla() { const id = ancla(), x = id && $(`[data-ancla="${CSS.escape(id)}"]`); if (x) x.scrollIntoView(); }
 
   function pintarNav() {
     const actual = moduloActual();
@@ -129,7 +133,7 @@
         const primera = !datos;
         crudo = { ...(crudo || {}), ...r.datos }; pedidoEn = r.pedidoEn;
         K.llego(crudo, pedidoEn); armar(); API.recordar(K.aplicar(crudo, { soloFirmes: true }), pedidoEn);
-        pintarNav(); if (primera) entrar(); else pintar();
+        pintarNav(); if (primera) { entrar(); alAncla(); } else pintar();
         ultimaOk = Date.now();
       }
       ultimoError = '';

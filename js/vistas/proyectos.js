@@ -26,7 +26,7 @@
   function fondos(p, ahora) {
     const f = D.fondos(p, ahora), lista = (xs, tipo) => `<ul class="filas">${xs.map((x) => fondo(x, ahora, tipo)).join('')}</ul>`;
     const abiertos = f.elegidos.concat(f.porDecidir);
-    return `<section class="sec p-ambar"><h2>Fondos</h2>${abiertos.length ? G.tiempo(abiertos.map((x) => ({ dias: D.diasDe(x, ahora), texto: x.organismo })), ahora) : '<p class="vacio">No hay fondos abiertos con fecha.</p>'}
+    return `<section class="sec p-ambar" data-ancla="fondos"><h2>Fondos</h2>${abiertos.length ? G.tiempo(abiertos.map((x) => ({ dias: D.diasDe(x, ahora), texto: x.organismo })), ahora) : '<p class="vacio">No hay fondos abiertos con fecha.</p>'}
       ${f.elegidos.length ? `<h3>Vas a postular</h3>${lista(f.elegidos, 'elegido')}` : ''}
       ${f.cerca.length ? `${puedeFondo || f.elegidos.length ? '<h3>Los que cierran antes</h3>' : ''}${lista(f.cerca, '')}` : ''}
       ${f.resto.length || f.fuera.length ? `<div class="plegables">${f.resto.length ? `<details data-plegable="mas-fondos"><summary>Ver más <span>${f.resto.length}</span></summary>${lista(f.resto, '')}</details>` : ''}${f.fuera.length ? `<details data-plegable="fuera"><summary>No vas a postular <span>${f.fuera.length}</span></summary>${lista(f.fuera, 'fuera')}</details>` : ''}</div>` : ''}</section>`;

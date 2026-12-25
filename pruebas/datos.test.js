@@ -125,3 +125,29 @@ test('entrenos: movilidad, yoga y duatlón cuentan; el nado y la bici tienen su 
   ['Movilidad y hombros en casa', 'Yoga', 'Duatlón', 'HIIT 20 min', 'Elongación'].forEach((t) => assert.ok(D.esEntreno({ titulo: t }), t)); ['Movilidad sustentable: clase', 'Movilidad académica'].forEach((t) => assert.ok(!D.esEntreno({ titulo: t }), t));
   assert.deepEqual(['Ciclismo', 'Natación (piscina)', 'Natación / Ciclismo', 'Elíptica'].map((tipo) => D.nombreEntreno({ grupo: 'cardio', tipo })), ['Bici', 'Nado', 'Nado o bici', 'Elíptica']);
 });
+
+// ---------- por revisar ----------
+const FEB = en('2027-02-01T12:00:00');
+const planillas = (o = {}) => ({
+  proyectos: { ok: true, enCurso: [{ nombre: 'Obra Uno', estado: 'Producción', paso: { texto: 'Crear borrador', fecha: en('2026-11-12T00:00:00'), origen: 'tuyo' } }, { nombre: 'Dos_Tazas (VR)', estado: 'Producción', paso: { texto: 'Grabar', fecha: en('2026-12-15T00:00:00'), origen: 'tuyo' } }],
+    terminados: [{ nombre: 'Juego Tres', estado: 'Terminado' }], pausa: [], ideas: [],
+    fondosTodos: [{ organismo: 'Fondo A', proyecto: 'Mapa / Obra uno', fecha: FEB }, { organismo: 'Fondo B', proyecto: 'dos tazas', fecha: FEB }, { organismo: 'Fondo C', proyecto: 'Mapa', fecha: FEB }], fondosFuera: [{ organismo: 'Festival Caro' }] },
+  prioridades: { fecha: '2026-12-22', lista: [{ texto: 'Revisar tráiler de Juego Tres', motivo: '' }, { texto: 'Trotar', motivo: '' }] }, ...o });
+test('por revisar: las tres cosas, con el cerebro de hoy (sin revision)', () => {
+  const r = D.porRevisar(planillas(), AHORA);
+  assert.deepEqual(r.cosas.map((x) => x.que), ['Pasos vencidos', 'Fondos sin proyecto', 'Prioridades de hoy']); assert.equal(r.completa, false);
+  assert.deepEqual(r.cosas[0].partes.map((x) => x.texto), ['Obra Uno']);                       // 7 días de atraso todavía no cuenta
+  assert.deepEqual(r.cosas[1].partes, [{ texto: 'Mapa', detalle: 'Lo nombran Fondo A y Fondo C' }]);   // sin importar mayúsculas, guiones ni paréntesis
+  assert.equal(r.cosas[2].partes.length, 1); assert.equal(r.cosas[2].partes[0].proyecto.nombre, 'Juego Tres');
+});
+test('por revisar: al arreglarlo sale de la lista, y las prioridades de ayer no cuentan', () => {
+  const d = planillas(); d.proyectos.enCurso[0].paso.fecha = en('2027-01-05T00:00:00'); d.proyectos.ideas.push({ nombre: 'Mapa' }); d.prioridades.fecha = '2026-12-21';
+  assert.deepEqual(D.porRevisar(d, AHORA).cosas, []);
+  d.prioridades = { fecha: '2026-12-22', lista: [{ texto: 'Postular al Festival Caro' }] }; assert.match(D.porRevisar(d, AHORA).cosas[0].partes[0].detalle, /no vas a postular a Festival Caro/);
+});
+test('por revisar: lo que solo ve el cerebro se suma sin repetir lo que ya se mira aquí', () => {
+  const cosas = [{ que: 'Pasos vencidos', estado: 'no calza', detalle: 'viejo' }, { que: 'Categorías', estado: 'no calza', detalle: 'lab no tiene grupo; Otra no está en Presupuesto' }, { que: 'Algo nuevo', estado: 'no calza', detalle: 'x', arreglo: 'Haz esto' }, { que: 'Carrera', estado: 'sin leer', detalle: 'e' }];
+  const r = D.porRevisar({ proyectos: { ok: true, enCurso: [], ideas: [] }, revision: { cosas, revisado: 5, enlaces: { finanzas: 'https://docs.google.com/x' } } }, AHORA);
+  assert.deepEqual(r.cosas.map((x) => x.que), ['Categorías', 'Algo nuevo']); assert.deepEqual(r.cosas[0].partes.map((x) => x.texto), ['Lab no tiene grupo', 'Otra no está en Presupuesto']); assert.equal(r.cosas[1].hacer, 'Haz esto'); assert.deepEqual(r.sinLeer, ['Carrera']); assert.ok(r.completa);
+});
+test('por revisar: sin datos o con la planilla caída no revienta', () => { [null, {}, { proyectos: { ok: false } }, { revision: null }].forEach((d) => assert.deepEqual(D.porRevisar(d, AHORA).cosas, [])); });

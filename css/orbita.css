@@ -96,6 +96,9 @@ small { display: block; font-size: 14px; color: var(--fg-2); }
 .nota-der { flex: none; color: var(--fg-2); font-size: 14px; }
 .sub { margin: 4px 0 0; color: var(--fg-2); font-size: 14px; }
 .pie { margin: 10px 0 0; color: var(--fg-3); font-size: 13px; }
+.que-hacer { margin: 6px 0 0; color: var(--fg-2); font-size: 15px; } .que-hacer b { display: block; font-size: 13px; font-weight: 500; color: var(--fg-3); }
+.ir { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 4px 0 0; } .ir a { padding: 10px 0; color: var(--cian); font-weight: 500; text-decoration: none; }
+[data-ancla] { scroll-margin-top: 76px; }
 .vacio { color: var(--fg-2); margin: 10px 0 0; }
 .cifra { font-size: 44px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; margin: 0; }
 .cifra small { display: inline; font-size: 16px; font-weight: 500; margin-left: 4px; letter-spacing: 0; }

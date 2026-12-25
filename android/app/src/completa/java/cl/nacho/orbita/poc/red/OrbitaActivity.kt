@@ -60,7 +60,9 @@ class OrbitaActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val vista = vistaPedida()
-        if (vista != null && web.url != null) web.evaluateJavascript("location.hash='$vista'", null)
+        if (vista == null || web.url == null) return
+        // si ya estaba en esa sección, igual vuelve arriba: tocar un aviso siempre hace algo
+        web.evaluateJavascript("if(location.hash==='#$vista')dispatchEvent(new Event('hashchange'));else location.hash='$vista'", null)
     }
 
     override fun onResume() {
@@ -148,7 +150,7 @@ class OrbitaActivity : AppCompatActivity() {
         private const val HOST = "appassets.androidplatform.net"
         private const val ORIGEN = "https://$HOST"
         private const val VISTA = "vista"
-        private val VISTAS = setOf("hoy", "casa", "finanzas", "ejercicio", "proyectos", "estado")
+        private val VISTAS = setOf("hoy", "casa", "finanzas", "ejercicio", "proyectos", "proyectos/fondos", "estado", "revisar")
         private val TIPOGRAFIA = setOf("fonts.googleapis.com", "fonts.gstatic.com")
 
         fun abrir(context: Context, vista: String): Intent = Intent(context, OrbitaActivity::class.java).putExtra(VISTA, vista)

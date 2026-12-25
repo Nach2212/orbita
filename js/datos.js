@@ -188,7 +188,45 @@
     return { base, partes, suma: Math.round(partes.reduce((a, p) => a + p.parte, 0)), delExcel: !!f.division };
   }
 
-  const api = { semanaEntreno, puedeAnotarse, tipoDe, diaCorto, ultimoSaldo, division, claveDia, fechaCorta, textoPaso, fondos, cuentas, diasHasta, diasDe, textoDias, grupoProyecto, separarProyectos, plazos, plazosCercanos, proximos, pasosPasados, esEntreno, agenda, prioridades, nombreEntreno, ritmo, signoMovimiento };
+  // ---------- por revisar: lo que no calza entre tus planillas ----------
+  // Pasos, fondos y prioridades se miran aquí mismo, con los datos ya cargados: al arreglar uno, sale de la lista al tiro.
+  // Lo demás lo mira el cerebro una vez al día (d.revision); el que no lo manda, simplemente no aparece.
+  const PASO_PASADO = 14;   // días, igual que la revisión del cerebro
+  const plano = (s) => sinTildes(String(s || '').replace(/_/g, ' ')).replace(/\s+/g, ' '), base = (s) => plano(String(s || '').replace(/\([^()]*\)/g, ''));
+  const varios = (xs) => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' y ' + xs[xs.length - 1]);
+  const AQUI = ['Pasos vencidos', 'Fondos sin proyecto', 'Prioridades de hoy'];
+  // Qué significa cada revisión del cerebro y qué hacer. abre = planilla (viene en revision.enlaces) o sección de la app.
+  const DEL_CEREBRO = {
+    'Pestaña del mes': ['Falta preparar el mes en tu Excel', 'Sin eso, la app no puede leer ni anotar los gastos de ese mes.', 'En Flujo de ingresos, duplica la pestaña del mes anterior, cámbiale el nombre y súmala al Dashboard.', 'finanzas'],
+    'División de tu plata': ['Tu división no suma 100 %', 'Los topes de tu presupuesto salen de esos porcentajes.', 'Corrige la columna Regla del Dashboard hasta que sume 100 %.', 'finanzas'],
+    'Categorías': ['Hay categorías sin grupo', 'Lo que gastas ahí no se cuenta en Básico, Ocio ni Lab.', 'Ponles grupo en la hoja Presupuesto.', 'finanzas'],
+    'Gastos repetidos': ['Puede que un gasto esté dos veces', 'Hay uno confirmado desde el banco y otro igual escrito a mano, casi el mismo día.', 'Si es el mismo, borra una de las dos filas en la pestaña del mes. Si fueron dos compras, déjalo así.', 'finanzas'],
+    'Entrenos en el calendario': ['Un entreno choca con otra cosa', 'Están a la misma hora en tu Google Calendar.', 'Mueve uno de los dos en el calendario.', '#ejercicio'],
+    'Carrera': ['Tu carrera está escrita de dos formas', 'La app y tus prioridades miran nombres distintos.', 'Escribe la misma en las dos filas de la hoja Reglas.', 'reglas'],
+  };
+  function porRevisar(d, ahora = Date.now()) {
+    const p = d && d.proyectos, cosas = [], r = d && d.revision;
+    if (p && p.ok) {
+      const g = separarProyectos(p, ahora), todos = g.activos.concat(g.pausa, g.terminados, g.ideas), hay = new Set(todos.map((x) => base(x.nombre)));
+      const pasos = g.activos.filter((x) => x.paso && x.paso.origen !== 'fondo' && diasDe(x.paso, ahora) < -PASO_PASADO);
+      if (pasos.length) cosas.push({ que: AQUI[0], titulo: pasos.length === 1 ? 'Un paso con la fecha pasada' : pasos.length + ' pasos con la fecha pasada', hacer: 'Si ya lo hiciste, anota lo que sigue. Si no, ponle una fecha nueva.',
+        partes: pasos.map((x) => ({ tipo: 'paso', proyecto: x, texto: x.nombre, detalle: x.paso.texto + '. ' + textoPaso(x.paso, ahora) })) });
+      const faltan = new Map();
+      (p.fondosTodos || p.fondos || []).filter((f) => diasDe(f, ahora) >= 0).forEach((f) => String(f.proyecto || '').split('/').map((n) => n.trim()).filter((n) => n && !hay.has(base(n))).forEach((n) => { const k = base(n); if (!faltan.has(k)) faltan.set(k, { n, de: [] }); if (!faltan.get(k).de.includes(f.organismo)) faltan.get(k).de.push(f.organismo); }));
+      if (faltan.size) cosas.push({ que: AQUI[1], titulo: faltan.size === 1 ? 'Un nombre que no está en tus proyectos' : faltan.size + ' nombres que no están en tus proyectos', hacer: 'Si es un proyecto aparte, agrégalo en Manejo de fondos, hoja Proyectos, con ese mismo nombre. Si es otro nombre para uno que ya tienes, corrígelo en la hoja Fondos.', abre: 'proyectos', ir: '#proyectos/fondos', irTexto: 'Ver los fondos',
+        partes: [...faltan.values()].map((x) => ({ texto: x.n, detalle: (x.de.length === 1 ? 'Lo nombra el fondo ' : 'Lo nombran ') + varios(x.de.length > 3 ? x.de.slice(0, 2).concat(x.de.length - 2 + ' fondos más') : x.de) })) });
+      const pr = d.prioridades, lista = pr && pr.fecha === claveDia(ahora) ? pr.lista || [] : [], dice = (x, n) => n.length > 3 && plano(x.texto + ' ' + (x.motivo || '')).includes(n);
+      const malas = lista.flatMap((x) => { const t = g.terminados.find((y) => dice(x, base(y.nombre))), f = !t && (p.fondosFuera || []).find((y) => dice(x, plano(y.organismo)));
+        return t ? [{ tipo: 'terminado', proyecto: t, texto: x.texto, detalle: t.nombre + ' está como Terminado' }] : f ? [{ texto: x.texto, detalle: 'Dijiste que no vas a postular a ' + f.organismo }] : []; });
+      if (malas.length) cosas.push({ que: AQUI[2], titulo: malas.length === 1 ? 'Una prioridad de algo que ya cerraste' : 'Prioridades de cosas que ya cerraste', hacer: 'Si de verdad está cerrado, no le hagas caso. Si sigue vivo, cámbiale el estado.', partes: malas });
+    }
+    const otras = ((r && r.cosas) || []).filter((x) => !AQUI.includes(x.que));
+    otras.filter((x) => x.estado !== 'sin leer').forEach((x) => { const [titulo, significa, hacer, abre] = DEL_CEREBRO[x.que] || [x.que, '', x.arreglo, ''];
+      cosas.push({ que: x.que, titulo, significa, hacer, abre: abre[0] === '#' ? '' : abre, ir: abre[0] === '#' ? abre : '', irTexto: 'Ver mi semana', diaria: true, partes: String(x.detalle || '').split('; ').filter(Boolean).map((t) => ({ texto: t[0].toUpperCase() + t.slice(1) })) }); });
+    return { cosas, sinLeer: otras.filter((x) => x.estado === 'sin leer').map((x) => x.que), completa: !!r, revisado: (r && r.revisado) || null, enlaces: (r && r.enlaces) || {} };
+  }
+
+  const api = { porRevisar, semanaEntreno, puedeAnotarse, tipoDe, diaCorto, ultimoSaldo, division, claveDia, fechaCorta, textoPaso, fondos, cuentas, diasHasta, diasDe, textoDias, grupoProyecto, separarProyectos, plazos, plazosCercanos, proximos, pasosPasados, esEntreno, agenda, prioridades, nombreEntreno, ritmo, signoMovimiento };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.OrbitaDatos = api;
 })(typeof window !== 'undefined' ? window : globalThis);
