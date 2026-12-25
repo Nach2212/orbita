@@ -1,4 +1,4 @@
-// ÓRBITA · Hoy: un vistazo (aire, plata, km) y después agenda, plazos, entreno y prioridades.
+// ÓRBITA · Hoy: lo que no calza, un vistazo (aire, plata, km) y después agenda, plazos, entreno y prioridades.
 (function () {
   const U = window.OrbitaUI, D = window.OrbitaDatos, A = window.OrbitaAcciones, G = window.OrbitaGraficos;
 
@@ -70,9 +70,17 @@
     return xs.length ? `<nav class="vistazo" aria-label="Un vistazo">${xs.join('')}</nav>` : '';
   }
 
+  // Lo que no calza va arriba, a la vista: al final de Hoy no se encontraba.
+  const porRevisar = (d) => D.porRevisar(d).cosas.length;
+  function alerta(d) {
+    const n = porRevisar(d);
+    return n ? `<a class="alerta" href="#revisar"><span><b>Por revisar</b>${n === 1 ? '1 cosa no calza en tus planillas' : n + ' cosas no calzan en tus planillas'}</span><i>Ver</i></a>` : '';
+  }
+
   function resto(d) {
-    const filas = [], m = d.movimientos, n = D.porRevisar(d).cosas.length;
-    if (n) filas.push(['revisar', 'Por revisar', n === 1 ? '1 cosa no calza' : n + ' cosas no calzan', 'lv-warn']);
+    const filas = [], m = d.movimientos;
+    // sin nada pendiente también queda a mano: así se sabe dónde está (con algo pendiente va arriba, en alerta)
+    if (d.proyectos && d.proyectos.ok && !porRevisar(d)) filas.push(['revisar', 'Por revisar', 'todo calza', '']);
     if (m && m.total) filas.push(['finanzas', 'Avisos del banco', m.total + ' por revisar', 'lv-warn']);
     (d.aparatos || []).filter((a) => a.calibrar).forEach((a) => filas.push(['casa', a.nombre, 'ventila fuerte esta semana', 'lv-warn']));
     if (d.finanzas && !d.finanzas.ok) filas.push(['finanzas', 'Finanzas', d.finanzas.falta || 'sin datos', '']);
@@ -88,7 +96,7 @@
   window.OrbitaVistas = window.OrbitaVistas || {};
   window.OrbitaVistas.hoy = function (v, d) {
     const ahora = Date.now();
-    v.innerHTML = `<header class="titulo con-clima"><h1>${U.fechaLarga()}</h1>${clima(d.clima)}</header>${vistazo(d)}
+    v.innerHTML = `<header class="titulo con-clima"><h1>${U.fechaLarga()}</h1>${clima(d.clima)}</header>${alerta(d)}${vistazo(d)}
       <div class="hoy">${agenda(d, ahora)}${plazos(d, ahora)}${entreno(d, ahora)}${prioridades(d, ahora)}</div>${resto(d)}`;
     v.onclick = (e) => { if (!A.tocarFalla(e) && e.target.closest('[data-completar]')) A.completarEntreno(porCompletar(d), d.deporte.zonas); };
   };
