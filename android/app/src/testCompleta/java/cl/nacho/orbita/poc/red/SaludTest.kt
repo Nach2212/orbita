@@ -73,7 +73,7 @@ class SaludTest {
     @Test
     fun laFichaGuardaSoloSusSeisCampos() {
         val j = JSONObject(FichaMedica.limpiar("""{"sangre":"Sin confirmar","alergias":" polen\nmaní ","remedios":"","llave":"x","prevision":"Particular"}""")!!)
-        assertEquals(setOf("sangre", "alergias", "prevision"), j.keySet())
+        assertEquals(setOf("sangre", "alergias", "prevision"), j.keys().asSequence().toSet())
         assertEquals("polen\nmaní", j.getString("alergias"))
         assertEquals(FichaMedica.LARGO, JSONObject(FichaMedica.limpiar(JSONObject().put("lesiones", "a".repeat(5000)).toString())!!).getString("lesiones").length)
         assertEquals("{}", FichaMedica.limpiar("{}"))
