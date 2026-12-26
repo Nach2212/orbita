@@ -4,7 +4,7 @@ name: App Android (Órbita)
 # no como versión pública. No toca main. Firma oficial con los secretos FIRMA_KEYSTORE_B64 y FIRMA_CLAVE; sin ellos, la de prueba.
 on:
   push:
-    branches: [app-oficial, app-4.1-salud]
+    branches: [app-oficial]
     paths: ["android/**", "index.html", "css/**", "js/**", "icons/**", "manifest.webmanifest", ".github/workflows/android.yml"]
   workflow_dispatch:
 
