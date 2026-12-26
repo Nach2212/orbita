@@ -181,3 +181,18 @@ test('completar: bici y natación por separado, con lo del reloj elegido', () =>
   });
   test('título corto: sin paréntesis, sin ✅ y sin el emoji roto', () => { assert.equal(D.tituloCorto('✅ \uFFFD Calistenia en Casa (Esquema 5 Bloques: Lunes / Miércoles / Viernes) (4.7 km)'), 'Calistenia en Casa'); assert.equal(D.tituloCorto('(solo esto)'), '(solo esto)'); });
 }
+
+// ---------- 4.0.1: el entreno sin esfuerzo ni dolor queda arriba en Hoy ----------
+test('faltan de anotar: del más nuevo al más viejo, los de la última semana en Hoy y todos en Ejercicio', () => {
+  const x = (huella, dia, extra) => ({ huella, fecha: en(dia + 'T11:00:00'), falta: true, ...extra });
+  const p = { ultimos: [x('viejo', '2026-12-10'), x('ayer', '2026-12-21'), x('hoy', '2026-12-22'), x('listo', '2026-12-20', { falta: false }), x('fallo', '2026-12-19', { falta: false, _error: 'sin señal' })] };
+  assert.deepEqual(D.sinSentir(p, AHORA).map((e) => e.huella), ['hoy', 'ayer', 'fallo']);
+  assert.deepEqual(D.sinSentir(p, AHORA, Infinity).map((e) => e.huella), ['hoy', 'ayer', 'fallo', 'viejo']);
+  assert.deepEqual(p.ultimos.map((e) => e.huella), ['viejo', 'ayer', 'hoy', 'listo', 'fallo']);
+  assert.deepEqual(D.sinSentir(null, AHORA), []);
+});
+test('el entreno agendado para la noche que hiciste en la mañana ya no queda por hacer', () => {
+  const s = { entrenos: [{ inicio: 5, estado: 'hecho' }, { inicio: 6, estado: 'hoy' }] };
+  assert.equal(D.yaHecho(s, { inicio: 5 }), true); assert.equal(D.yaHecho(s, { inicio: 6 }), false);
+  assert.equal(D.yaHecho(null, { inicio: 5 }), false); assert.equal(D.yaHecho(s, undefined), false);
+});

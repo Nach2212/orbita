@@ -1,4 +1,4 @@
-// ÓRBITA · Hoy: lo que no calza, tu plata, tu semana por deporte y después agenda, plazos, entreno y prioridades.
+// ÓRBITA · Hoy: el entreno que falta anotar, lo que no calza, tu plata, tu semana por deporte y después agenda, plazos, entreno y prioridades.
 (function () {
   const U = window.OrbitaUI, D = window.OrbitaDatos, A = window.OrbitaAcciones, G = window.OrbitaGraficos;
 
@@ -12,16 +12,16 @@
   const cambioDeHoy = (d, ahora) => { const s = D.semanaEntreno(d.deporte, ahora); return s && s.entrenos.find((x) => x.cambio && D.diasHasta(x.inicio, ahora) === 0); };
   const enVez = (c) => `${c.nombre} en vez de ${c.por}`;
 
-  function filaEvento(e, ahora, cambio) {
-    const enCurso = !e.todoElDia && e.inicio <= ahora, min = (e.inicio - ahora) / 60e3, listo = cambio && D.esEntreno(e) && e.inicio === cambio.inicio;
-    const nota = e.todoElDia || listo ? '' : enCurso ? 'hasta las ' + U.hora(e.fin) : min < 180 ? U.dentroDe(e.inicio) : '';
+  function filaEvento(e, ahora, cambio, sem) {
+    const enCurso = !e.todoElDia && e.inicio <= ahora, min = (e.inicio - ahora) / 60e3, listo = cambio && D.esEntreno(e) && e.inicio === cambio.inicio, hecho = !listo && D.esEntreno(e) && D.yaHecho(sem, e);
+    const nota = e.todoElDia || listo || hecho ? '' : enCurso ? 'hasta las ' + U.hora(e.fin) : min < 180 ? U.dentroDe(e.inicio) : '';
     return `<li class="${enCurso ? 'ahora' : ''}"><span class="cuando">${e.todoElDia ? 'todo el día' : U.hora(e.inicio)}</span>
-      <span class="que">${U.esc(corto(e))}${listo ? `<small class="lv-ok">Listo: hiciste ${cambio.cambio.nombre.toLowerCase()}</small>` : ''}</span>${nota ? `<span class="nota-der ${min > 0 && min <= 30 ? 'lv-warn' : ''}">${nota}</span>` : ''}</li>`;
+      <span class="que">${U.esc(corto(e))}${listo ? `<small class="lv-ok">Listo: hiciste ${cambio.cambio.nombre.toLowerCase()}</small>` : hecho ? '<small class="lv-ok">Listo: ya lo hiciste</small>' : ''}</span>${nota ? `<span class="nota-der ${min > 0 && min <= 30 ? 'lv-warn' : ''}">${nota}</span>` : ''}</li>`;
   }
 
   function agenda(d, ahora) {
     if (!d.eventos) return seccion('Agenda', vacio('No pude leer tu calendario.'));
-    const a = D.agenda(d.eventos, ahora), cambio = cambioDeHoy(d, ahora), lista = (evs) => `<ul class="filas">${evs.map((e) => filaEvento(e, ahora, cambio)).join('')}</ul>`;
+    const a = D.agenda(d.eventos, ahora), cambio = cambioDeHoy(d, ahora), sem = D.semanaEntreno(d.deporte, ahora), lista = (evs) => `<ul class="filas">${evs.map((e) => filaEvento(e, ahora, cambio, sem)).join('')}</ul>`;
     return seccion('Agenda', `<h3>Hoy</h3>${a.hoy.length ? lista(a.hoy) : vacio('No te queda nada agendado.')}<h3>Mañana</h3>${a.manana.length ? lista(a.manana) : vacio('Nada agendado.')}`, 'principal');
   }
 
@@ -34,19 +34,17 @@
     return seccion('Plazos', cuerpo + (pasados.length ? `<a class="pasados" href="#proyectos">${pasados.length === 1 ? `${U.esc(pasados[0].detalle)} tiene un paso que era para el ${D.fechaCorta(pasados[0].fecha)}` : `${pasados.length} proyectos tienen un paso con fecha pasada`}</a>` : ''));
   }
 
-  const porCompletar = (d) => ((d.deporte && d.deporte.ultimos) || []).find((x) => x.falta);
   const kmMin = (c) => [c.km ? G.km(c.km) + ' km' : '', c.min ? c.min + ' min' : ''].filter(Boolean).join(', ');
 
   function entreno(d, ahora) {
-    const hoy = D.agenda(d.eventos, ahora).hoy.find(D.esEntreno), u = d.deporte && d.deporte.ultimo, cambio = cambioDeHoy(d, ahora);
+    const sem = D.semanaEntreno(d.deporte, ahora), hoy = D.agenda(d.eventos, ahora).hoy.find((e) => D.esEntreno(e) && !D.yaHecho(sem, e)), u = d.deporte && d.deporte.ultimo, cambio = cambioDeHoy(d, ahora);
     const detalle = u ? [D.nombreEntreno(u), u.km ? String(u.km).replace('.', ',') + ' km' : '', u.rpe ? 'esfuerzo ' + u.rpe + ' de 10' : '', u.dolor ? 'dolor ' + u.dolor + (u.zona ? ' en ' + u.zona.toLowerCase() : '') : 'sin dolor'].filter(Boolean).join(', ') : '';
-    const sem = D.semanaEntreno(d.deporte, ahora), sig = sem && sem.siguiente;
+    const sig = sem && sem.siguiente;
     const cuandoUltimo = u && u.fecha ? -D.diasHasta(u.fecha, ahora) : null, lo = sig ? `<p class="sub">Lo siguiente: ${U.esc(D.tituloCorto(sig.titulo))}, ${D.diaCorto(sig.inicio)} a las ${U.hora(sig.inicio)}</p>` : '';
     return seccion('Entreno', (cambio ? `<p class="destacado">${enVez(cambio.cambio)}</p><p class="sub">${kmMin(cambio.cambio)}. Cuenta en tu semana.</p>${lo}`
       : hoy ? `<p class="destacado">${U.esc(corto(hoy))}</p>${hoy.todoElDia ? '' : `<p class="sub">${hoy.inicio <= ahora ? 'En curso' : 'A las ' + U.hora(hoy.inicio)}</p>`}`
       : vacio(sem && sem.listoHoy ? 'Entreno listo por hoy.' : 'Hoy no queda entreno en tu calendario.') + lo) +
-      (u && !cambio ? `<p class="sub ${u.dolor >= 6 ? 'lv-crit' : ''}">Último${cuandoUltimo != null ? ', ' + (cuandoUltimo <= 0 ? 'hoy' : cuandoUltimo === 1 ? 'ayer' : 'hace ' + cuandoUltimo + ' días') : ''}: ${U.esc(detalle)}</p>` : '') +
-      (porCompletar(d) ? `<p class="sub">El reloj registró ${U.esc(D.nombreEntreno(porCompletar(d)).toLowerCase())}. <button class="enlace" data-completar>Anotar cómo te sentiste</button></p>` : ''));
+      (u && !cambio ? `<p class="sub ${u.dolor >= 6 ? 'lv-crit' : ''}">Último${cuandoUltimo != null ? ', ' + (cuandoUltimo <= 0 ? 'hoy' : cuandoUltimo === 1 ? 'ayer' : 'hace ' + cuandoUltimo + ' días') : ''}: ${U.esc(detalle)}</p>` : ''));
   }
 
   function prioridades(d, ahora) {
@@ -72,6 +70,14 @@
     const a = (d.aparatos || []).find((x) => x.mide && x.mide.includes('co2')); if (!a) return '';
     const { u, off, nivel } = U.estadoAparato(a);
     return `<a class="aire-linea" href="#casa"><span>Aire</span><b class="${off ? '' : 'lv-' + nivel.id}">${off ? (u ? 'sin datos ' + U.hace(u.t) : 'esperando datos') : `${Math.round(u.co2)} ppm, ${nivel.nombre.toLowerCase()}`}</b></a>`;
+  }
+
+  // Un entreno sin esfuerzo ni dolor es lo primero de Hoy. Va el más nuevo; al anotarlo aparece el que sigue.
+  function sentir(d, ahora) {
+    const xs = D.sinSentir(d.deporte, ahora), x = xs[0]; if (!x) return '';
+    const dia = -D.diasHasta(x.fecha, ahora), cuando = dia <= 0 ? 'de hoy' : dia === 1 ? 'de ayer' : 'del ' + D.fechaCorta(x.fecha), otros = xs.length - 1;
+    return `<section class="sentir"${U.atributosCambio(x)}><p><b>¿Cómo te sentiste?</b>${U.esc(D.nombreEntreno(x))} ${cuando}${kmMin(x) ? ', ' + kmMin(x) : ''}.${otros ? ` Después ${otros === 1 ? 'queda 1 más' : `quedan ${otros} más`}.` : ''}</p>
+      ${x._error ? U.estadoCambio(x) : `<button class="btn primario ancho" data-completar="${U.esc(x.huella)}">Anotar esfuerzo y dolor</button>`}</section>`;
   }
 
   // Lo que no calza va arriba, a la vista: al final de Hoy no se encontraba.
@@ -100,8 +106,8 @@
   window.OrbitaVistas = window.OrbitaVistas || {};
   window.OrbitaVistas.hoy = function (v, d) {
     const ahora = Date.now();
-    v.innerHTML = `<header class="titulo con-clima"><h1>${U.fechaLarga()}</h1>${clima(d.clima)}</header>${alerta(d)}<nav class="miradas" aria-label="Un vistazo">${plata(d)}${semana(d, ahora)}${aire(d)}</nav>
+    v.innerHTML = `<header class="titulo con-clima"><h1>${U.fechaLarga()}</h1>${clima(d.clima)}</header>${sentir(d, ahora)}${alerta(d)}<nav class="miradas" aria-label="Un vistazo">${plata(d)}${semana(d, ahora)}${aire(d)}</nav>
       <div class="hoy">${agenda(d, ahora)}${plazos(d, ahora)}${entreno(d, ahora)}${prioridades(d, ahora)}</div>${resto(d)}`;
-    v.onclick = (e) => { if (!A.tocarFalla(e) && e.target.closest('[data-completar]')) A.completarEntreno(porCompletar(d), d.deporte.zonas); };
+    v.onclick = (e) => { if (A.tocarFalla(e)) return; const b = e.target.closest('[data-completar]'); if (b) A.completarEntreno(d.deporte.ultimos.find((x) => x.huella === b.dataset.completar), d.deporte.zonas); };
   };
 })();

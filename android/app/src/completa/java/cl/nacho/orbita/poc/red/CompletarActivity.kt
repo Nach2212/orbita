@@ -3,7 +3,6 @@ package cl.nacho.orbita.poc.red
 import android.os.Bundle
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.lifecycleScope
 import cl.nacho.orbita.poc.ui.Colores
 import cl.nacho.orbita.poc.ui.Pantalla
@@ -51,8 +50,9 @@ class CompletarActivity : AppCompatActivity() {
                 error.text = "Guardando…"
                 lifecycleScope.launch {
                     val r = withContext(Dispatchers.IO) { Conexion(applicationContext).cliente()?.llamar("entreno_completar", datos) }
-                    if (r is Cliente.Respuesta.Bien) {
-                        NotificationManagerCompat.from(applicationContext).cancel(Avisos.ID_ENTRENO)
+                    // "ya_registrado": lo anotaste antes por otro lado, no hay nada más que hacer
+                    if (r is Cliente.Respuesta.Bien || (r as? Cliente.Respuesta.Mal)?.codigo == "ya_registrado") {
+                        Avisos.quitarEntreno(applicationContext, huella)
                         Nube.enviarPendientes(applicationContext)
                         finish()
                     } else {

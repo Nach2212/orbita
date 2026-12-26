@@ -92,4 +92,22 @@ class ClienteTest {
         assertTrue(Cliente.destinoValido(o, URL("https://script.googleusercontent.com/macros/echo?x=1")))
         assertFalse(Cliente.destinoValido(o, URL("https://malo.cl/x")))
     }
+
+    @Test
+    fun preguntaPorElEntrenoAunqueElEnvioSeaRepetido() {
+        assertTrue(Cliente.hayQuePreguntar("""{"ok":true,"id":"e1","estado":"por_completar","grupo":"trote"}"""))
+        assertTrue(Cliente.hayQuePreguntar("""{"ok":true,"repetido":true,"estado":"por_completar","grupo":"trote"}"""))
+        assertFalse(Cliente.hayQuePreguntar("""{"ok":true,"repetido":true,"estado":"registrado"}"""))
+        assertFalse(Cliente.hayQuePreguntar("""{"ok":true,"estado":"ignorado"}"""))
+        assertFalse(Cliente.hayQuePreguntar("""{"ok":true,"repetido":true}"""))
+    }
+
+    @Test
+    fun anotarEnLaAppQuitaElAvisoDeEseEntreno() {
+        val cuerpo = """{"accion":"entreno_completar","pedido":"p","datos":{"rpe":"4","dolor":"0","huella":"h-1"}}"""
+        assertEquals("h-1", Cliente.huellaAnotada(cuerpo, """{"ok":true}"""))
+        assertEquals("h-1", Cliente.huellaAnotada(cuerpo, """{"ok":false,"error":"ya_registrado"}"""))
+        assertEquals(null, Cliente.huellaAnotada(cuerpo, """{"ok":false,"error":"red"}"""))
+        assertEquals(null, Cliente.huellaAnotada("""{"accion":"entreno_nuevo","datos":{"huella":"h-1"}}""", """{"ok":true}"""))
+    }
 }

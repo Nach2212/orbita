@@ -124,6 +124,11 @@
     return { grupo: 'cardio', deporte: clave, notas: deporteDe(e.tipo) === clave ? notas : [clave === 'bici' ? 'Bici.' : 'Nado.', notas].filter(Boolean).join(' ') };
   }
   const nombreEntreno = (x) => (x.grupo === 'cardio' && deCardio(x.tipo || '') ? deCardio(x.tipo) : x.grupo === 'trote' ? 'Trote' : /^otro/i.test(x.tipo || '') || !x.tipo ? NOMBRES[x.grupo] || 'Ejercicio' : x.tipo);
+  // Lo agendado para hoy que ya hiciste a otra hora: el evento sigue en el calendario, pero no queda por hacer.
+  const yaHecho = (s, e) => !!(s && e && s.entrenos.some((x) => x.inicio === e.inicio && x.estado === 'hecho'));
+  // Los que faltan de anotar, del más nuevo al más viejo. En Hoy salen los de la última semana; en Ejercicio, todos.
+  const nuevosPrimero = (xs) => (xs || []).slice().sort((a, b) => b.fecha - a.fecha);
+  const sinSentir = (p, ahora, dias = 7) => nuevosPrimero(((p && p.ultimos) || []).filter((x) => (x.falta || x._error) && diasHasta(x.fecha, ahora) >= -dias));
   function ritmo(x) {
     if (x.grupo !== 'trote' || !(x.km > 0.5) || !x.min) return '';
     const s = Math.round(x.min * 60 / x.km); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' /km';
@@ -271,7 +276,7 @@
     return { cosas, sinLeer: otras.filter((x) => x.estado === 'sin leer').map((x) => x.que), completa: !!r, revisado: (r && r.revisado) || null, enlaces: (r && r.enlaces) || {} };
   }
 
-  const api = { porDeporte, claveDeporte, nombreDeporte, distancia, tituloCorto, deporteDe, tiposDe, tipoElegido, porRevisar, semanaEntreno, puedeAnotarse, tipoDe, diaCorto, ultimoSaldo, division, claveDia, fechaCorta, textoPaso, fondos, cuentas, diasHasta, diasDe, textoDias, grupoProyecto, separarProyectos, plazos, plazosCercanos, proximos, pasosPasados, esEntreno, agenda, prioridades, nombreEntreno, ritmo, signoMovimiento };
+  const api = { porDeporte, claveDeporte, nombreDeporte, distancia, tituloCorto, deporteDe, tiposDe, tipoElegido, porRevisar, semanaEntreno, puedeAnotarse, tipoDe, diaCorto, ultimoSaldo, division, claveDia, fechaCorta, textoPaso, fondos, cuentas, diasHasta, diasDe, textoDias, grupoProyecto, separarProyectos, plazos, plazosCercanos, proximos, pasosPasados, esEntreno, agenda, prioridades, nombreEntreno, nuevosPrimero, sinSentir, yaHecho, ritmo, signoMovimiento };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.OrbitaDatos = api;
 })(typeof window !== 'undefined' ? window : globalThis);

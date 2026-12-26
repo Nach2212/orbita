@@ -64,17 +64,14 @@ class EnvioWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
             val ya = con.yaEnviados()
             fun pendientes(lineas: List<String>) = lineas.mapNotNull { l -> JsonUtil.leerCampoString(l, "huella")?.let { it to l } }.filter { it.first !in ya }
 
-            var ultimoEntreno: Pair<String, String>? = null
             for ((huella, linea) in pendientes(store.leerLineas(store.archivoEntrenos))) {
                 when (val r = cliente.llamar("entreno_nuevo", Cliente.entrenoAEnviar(linea))) {
                     is Cliente.Respuesta.Mal -> if (r.seguir) return r
-                    is Cliente.Respuesta.Bien -> if (JsonUtil.leerCampoString(r.json, "estado") == "por_completar" && esReciente(linea)) {
-                        ultimoEntreno = linea to (JsonUtil.leerCampoString(r.json, "grupo") ?: "")
-                    }
+                    // se pregunta al tiro, antes de marcarlo como enviado: si después algo falla, la pregunta ya salió
+                    is Cliente.Respuesta.Bien -> if (Cliente.hayQuePreguntar(r.json) && esReciente(linea)) Avisos.entreno(context, linea, JsonUtil.leerCampoString(r.json, "grupo").orEmpty())
                 }
                 con.marcarEnviado(huella)
             }
-            ultimoEntreno?.let { Avisos.entreno(context, it.first, it.second) }
 
             for ((huella, linea) in pendientes(store.leerLineas(store.archivoNotificaciones))) {
                 when (val r = cliente.llamar("mov_nuevo", Cliente.avisoAEnviar(linea))) {

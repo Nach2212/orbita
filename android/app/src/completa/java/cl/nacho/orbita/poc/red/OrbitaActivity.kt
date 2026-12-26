@@ -95,6 +95,7 @@ class OrbitaActivity : AppCompatActivity() {
         fun pedir(id: Int, cuerpo: String) {
             lifecycleScope.launch {
                 val r = withContext(Dispatchers.IO) { Conexion(applicationContext).cliente()?.pasar(cuerpo) } ?: """{"ok":false,"error":"sin_acceso"}"""
+                Cliente.huellaAnotada(cuerpo, r)?.let { Avisos.quitarEntreno(applicationContext, it) }
                 web.evaluateJavascript("__orbitaRespuesta($id, ${JSONObject.quote(r)})", null)
             }
         }

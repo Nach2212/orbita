@@ -97,5 +97,13 @@ class Cliente(private val url: String, private val llave: String) {
             "min" to JsonUtil.leerCampoNumero(linea, "duracion_min")?.toLong(),
             "km" to JsonUtil.leerCampoNumero(linea, "distancia_km")
         )
+
+        /** El cerebro dice "por_completar" también cuando el envío es repetido (se perdió la primera respuesta). */
+        fun hayQuePreguntar(respuesta: String) = JsonUtil.leerCampoString(respuesta, "estado") == "por_completar"
+
+        /** Si las pantallas anotaron cómo te sentiste y quedó guardado, de qué entreno era: su aviso ya sobra. */
+        fun huellaAnotada(cuerpo: String, respuesta: String): String? =
+            if (JsonUtil.leerCampoString(cuerpo, "accion") == "entreno_completar" && (JsonUtil.leerCampoBool(respuesta, "ok") || JsonUtil.leerCampoString(respuesta, "error") == "ya_registrado"))
+                JsonUtil.leerCampoString(cuerpo, "huella") else null
     }
 }

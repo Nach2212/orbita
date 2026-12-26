@@ -1,4 +1,4 @@
-// ÓRBITA · Ejercicio: entrenos del reloj, km por semana y cómo te sentiste.
+// ÓRBITA · Ejercicio: hoy, tu semana por deporte, sueño, últimos entrenos y después el resto.
 (function () {
   const U = window.OrbitaUI, D = window.OrbitaDatos, A = window.OrbitaAcciones, G = window.OrbitaGraficos;
   const km = (n) => String(Math.round(n * 10) / 10).replace('.', ',') + ' km';
@@ -7,11 +7,19 @@
     const n = -D.diasHasta(ms, ahora);
     return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : new Date(ms).getDate() + '/' + (new Date(ms).getMonth() + 1);
   }
+  // Últimos entrenos: arriba lo que falta anotar, con su botón; después los 3 más nuevos y el resto en "Ver más".
+  const A_LA_VISTA = 3;
+  function ultimos(xs, ahora) {
+    const faltan = D.sinSentir({ ultimos: xs }, ahora, Infinity), listos = D.nuevosPrimero(xs).filter((x) => !faltan.includes(x)), mas = listos.slice(A_LA_VISTA);
+    const lista = (ys) => `<ul class="filas cortas">${ys.map((x) => fila(x, ahora)).join('')}</ul>`;
+    return `<section class="sec p-rosa"><h2>Últimos entrenos</h2>${faltan.length + listos.length ? '' : '<p class="vacio">Todavía no hay entrenos.</p>'}${faltan.length ? lista(faltan) : ''}${listos.length ? lista(listos.slice(0, A_LA_VISTA)) : ''}
+      ${mas.length ? `<div class="plegables"><details data-plegable="entrenos"><summary>Ver más <span>${mas.length}</span></summary>${lista(mas)}</details></div>` : ''}</section>`;
+  }
   function fila(x, ahora) {
     const datos = [x.km ? km(x.km) : '', x.min ? x.min + ' min' : '', D.ritmo(x)].filter(Boolean).join(', ');
-    const sentido = x._guardando || x._error ? '' : x.falta ? `<button class="enlace" data-completar="${U.esc(x.huella)}">Anotar cómo te sentiste</button>`
+    const sentido = x._guardando || x._error ? '' : x.falta ? ''
       : [x.rpe ? 'esfuerzo ' + x.rpe : '', x.dolor ? `dolor ${x.dolor}${x.zona ? ' en ' + U.esc(x.zona.toLowerCase()) : ''}` : ''].filter(Boolean).join(', ');
-    return `<li${U.atributosCambio(x)}><span class="cuando">${cuando(x.fecha, ahora)}</span><span class="que">${U.esc(D.nombreEntreno(x))}${datos ? `<small>${datos}</small>` : ''}${sentido ? `<small class="${x.dolor >= 6 ? 'lv-crit' : ''}">${sentido}</small>` : ''}${U.estadoCambio(x)}</span></li>`;
+    return `<li${U.atributosCambio(x)}><span class="cuando">${cuando(x.fecha, ahora)}</span><span class="que">${U.esc(D.nombreEntreno(x))}${datos ? `<small>${datos}</small>` : ''}${sentido ? `<small class="${x.dolor >= 6 ? 'lv-crit' : ''}">${sentido}</small>` : ''}${U.estadoCambio(x)}${x.falta && !x._error ? `<button class="btn primario ancho" data-completar="${U.esc(x.huella)}">Anotar esfuerzo y dolor</button>` : ''}</span></li>`;
   }
 
   // Esta semana: lo que agendaste en Google Calendar y cómo va. Sin eso (cerebro anterior o calendario caído) la sección no sale.
@@ -54,20 +62,18 @@
   window.OrbitaVistas.ejercicio = function (v, d) {
     const p = d.deporte, ahora = Date.now();
     if (!p || !p.ok) { v.innerHTML = `<header class="titulo"><h1>Ejercicio</h1></header>${U.falta('Tus entrenos necesitan algo', p && p.falta)}`; return; }
-    const u = p.ultimo, hoy = D.agenda(d.eventos, ahora).hoy.find(D.esEntreno), semanas = p.semanas || [];
-    const sem = D.semanaEntreno(p, ahora), sig = sem && sem.siguiente, cambio = ((sem && sem.entrenos.find((x) => x.cambio && D.diasHasta(x.inicio, ahora) === 0)) || {}).cambio;
+    const u = p.ultimo, sem = D.semanaEntreno(p, ahora), hoy = D.agenda(d.eventos, ahora).hoy.find((e) => D.esEntreno(e) && !D.yaHecho(sem, e));
+    const sig = sem && sem.siguiente, cambio = ((sem && sem.entrenos.find((x) => x.cambio && D.diasHasta(x.inicio, ahora) === 0)) || {}).cambio;
     const dias = p.dias || p.ultimos || [], meta = Number((String(p.meta || '').match(/(\d{1,3})\s*k/i) || [])[1]) || 0, largo = Math.max(0, ...dias.filter((x) => x.fecha > ahora - 28 * 864e5).filter((x) => x.grupo === 'trote').map((x) => x.km || 0));
     v.innerHTML = `<header class="titulo"><h1>Ejercicio</h1>${p.meta ? `<p>Meta: ${U.esc(p.meta)}</p>` : ''}</header>
       ${u && u.dolor >= 6 ? `<p class="destacado lv-crit">Dolor ${u.dolor} de 10${u.zona ? ' en ' + U.esc(u.zona.toLowerCase()) : ''} en tu último registro. Hoy conviene descanso o movilidad.</p>` : ''}
-      ${meta && largo ? `<section class="sec">${G.ruta(largo, meta)}</section>` : ''}
       <div class="dos"><div>
         <section class="sec"><h2>Hoy</h2>${cambio ? `<p class="destacado">${cambio.nombre} en vez de ${cambio.por}</p><p class="sub">Listo por hoy.</p>` : hoy ? `<p class="destacado">${U.esc(D.tituloCorto(hoy.titulo))}</p>${hoy.todoElDia ? '' : `<p class="sub">A las ${U.hora(hoy.inicio)}</p>`}` : `<p class="vacio">${sem && sem.listoHoy ? 'Listo por hoy.' : 'No queda entreno en tu calendario.'}</p>${sig ? `<p class="sub">Lo siguiente: ${U.esc(D.tituloCorto(sig.titulo))}, ${D.diaCorto(sig.inicio)} a las ${U.hora(sig.inicio)}</p>` : ''}`}</section>
-        ${semana(sem, ahora, !!d.cambios)}
-        <section class="sec"><h2>Tu semana por deporte</h2>${G.porDeporte(p, ahora)}<p class="pie">Cada barra es una semana. La última es esta.</p></section>${camino(p)}
-      </div>
+        <section class="sec"><h2>Tu semana por deporte</h2>${G.porDeporte(p, ahora)}<p class="pie">Cada barra es una semana. La última es esta.</p></section>
+      </div><div>${sueno(p.sueno)}${ultimos(p.ultimos, ahora)}</div></div>
+      <div class="dos"><div>${camino(p)}${semana(sem, ahora, !!d.cambios)}</div>
       <section class="sec"><h2>Tus últimas 4 semanas</h2>${G.mes(dias, ahora)}</section></div>
-      ${sueno(p.sueno)}
-      <section class="sec"><h2>Últimos entrenos</h2>${(p.ultimos || []).length ? `<ul class="filas cortas">${p.ultimos.slice(0, 8).map((x) => fila(x, ahora)).join('')}</ul>` : '<p class="vacio">Todavía no hay entrenos.</p>'}</section>
+      ${meta && largo ? `<section class="sec">${G.ruta(largo, meta)}</section>` : ''}
       ${celular()}`;
     v.onclick = (e) => { if (A.tocarFalla(e)) return; if (e.target.closest('[data-ajustes]') && window.OrbitaNativo) { window.OrbitaNativo.ajustes(); return; } const h = e.target.closest('[data-hecho]'); if (h) { const i = Number(h.closest('[data-plan]').dataset.plan); return A.entrenoHecho(sem.entrenos.find((x) => x.inicio === i)); } const b = e.target.closest('[data-completar]'); if (b) A.completarEntreno(p.ultimos.find((x) => x.huella === b.dataset.completar), p.zonas); };
   };
