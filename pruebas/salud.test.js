@@ -65,7 +65,7 @@ test('todo el sueño vive en Salud: partes, 7 noches, raya del mínimo y promedi
 });
 test('si el celular no puede leer el sueño, se muestra el de la planilla', () => {
   const vacio = ver({ hoy: '2026-12-26', falta: [] }, {}, PLANILLA).html; a.match(vacio, /7,1 h anoche/); a.match(vacio, /Promedio de 7 noches: 7,3 h/);
-  const p = ver({ hoy: '2026-12-26', falta: ['sueno'] }, {}, PLANILLA).html; a.match(p, /Falta tu permiso para leer el sueño/); a.match(p, /7,1 h anoche/);
+  const p = ver({ hoy: '2026-12-26', falta: ['sueno'] }, {}, PLANILLA).html; a.match(p, /Falta tu permiso para leer el sueño/); a.match(p, /7,1 h anoche/); a.equal((p.match(/<h2>Sueño/g) || []).length, 1);
 });
 test('Entreno ya no dibuja el sueño en el celular, y conserva todo lo demás', () => {
   const s = leer('vistas/ejercicio.js'); a.ok(!/Sueño'|<h2>Sueño|G\.sueno/.test(s)); a.match(s, /S\.hay \? '' : S\.delCerebro/);

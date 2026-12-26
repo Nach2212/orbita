@@ -31,7 +31,7 @@
 
   function sueno(d) {
     // sin lectura del celular se muestra lo que ya está en la planilla: siempre un solo total por noche
-    if (falta(d, 'sueno')) return seccion('p-lila', 'Sueño', '', permiso('el sueño')) + delCerebro_();
+    if (falta(d, 'sueno')) return delCerebro_(permiso('el sueño')) || seccion('p-lila', 'Sueño', '', permiso('el sueño'));
     if (d.sueno_error) return delCerebro_() || seccion('p-lila', 'Sueño', '', vacio(d.sueno_error));
     const s = d.sueno; if (!s) return delCerebro_() || seccion('p-lila', 'Sueño', '', vacio(activar('Sueño activado')));
     const minimo = (planilla && planilla.minimo) || 0, con = (s.dias || []).filter((x) => x.horas > 0), poco = !!minimo && s.fecha === d.hoy && s.min < minimo * 60;
@@ -43,14 +43,14 @@
   const horas = (n) => String(Math.round(n * 10) / 10).replace('.', ',') + ' h';
   const bajo = (m) => `<p class="sub lv-warn">Bajo tu mínimo de ${horas(m)}. Si hoy tienes un entreno fuerte, el plan te puede proponer moverlo.</p>`;
   // El sueño que guardó el cerebro. En el celular es solo el respaldo; en la web, que no lee el reloj, sale en Entreno.
-  function delCerebro(s) {
+  function delCerebro(s, abajo = '') {
     if (!s || !s.ok) return '';
     const a = s.anoche, poco = a && s.minimo && a.horas < s.minimo;
     const arriba = a ? `<p class="destacado">${horas(a.horas)} anoche</p>${poco ? bajo(s.minimo) : ''}`
       : s.ultimo ? vacio(`Anoche todavía no llega. La última fue de ${horas(s.ultimo.horas)}, el ${diaMes(s.ultimo.fecha)}.`) : vacio('Todavía no llega ninguna noche del reloj.');
-    return seccion('p-lila', 'Sueño', '', `${arriba}${(s.dias || []).some((x) => x.horas > 0) ? G.sueno(s.dias, s.minimo) : ''}${s.promedio ? `<p class="sub">Promedio de 7 noches: ${horas(s.promedio)}</p>` : ''}`);
+    return seccion('p-lila', 'Sueño', '', `${arriba}${(s.dias || []).some((x) => x.horas > 0) ? G.sueno(s.dias, s.minimo) : ''}${s.promedio ? `<p class="sub">Promedio de 7 noches: ${horas(s.promedio)}</p>` : ''}${abajo}`);
   }
-  const delCerebro_ = () => (planilla && planilla.ok && (planilla.dias || []).some((x) => x.horas > 0) ? delCerebro(planilla) : '');
+  const delCerebro_ = (abajo) => (planilla && planilla.ok && (planilla.dias || []).some((x) => x.horas > 0) ? delCerebro(planilla, abajo) : '');
   // Se lee bien, pero no llegó a la planilla: el plan de entreno no lo ve.
   function sinMandar() { let e = ''; try { e = JSON.parse(N.salud()).sueno_error || ''; } catch (x) { /* sin estado */ } return e ? `<p class="pie">${U.esc(e)}</p>` : ''; }
   function pulso(d) {
