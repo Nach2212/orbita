@@ -36,22 +36,7 @@ object Sueno {
 
         val ahora = Instant.now()
         val horas = EstadoSalud.ventanaHoras(EstadoSalud.suenoUltimaOk(context), ahora.toEpochMilli(), minHoras = 72L)
-        val sesiones = mutableListOf<SleepSessionRecord>()
-        var pagina: String? = null
-        do {
-            val r = hc.readRecords(
-                ReadRecordsRequest(
-                    recordType = SleepSessionRecord::class,
-                    timeRangeFilter = TimeRangeFilter.between(ahora.minus(Duration.ofHours(horas)), ahora),
-                    dataOriginFilter = setOf(DataOrigin(EntrenoFiltro.ORIGEN_SAMSUNG_HEALTH)),
-                    pageToken = pagina,
-                )
-            )
-            sesiones += r.records
-            pagina = r.pageToken
-        } while (pagina != null)
-
-        val noches = porDia(sesiones.map { Noche(it.startTime, it.endTime, it.stages.map { s -> Etapa(s.startTime, s.endTime, s.stage) }) })
+        val noches = porDia(leer(hc, ahora.minus(Duration.ofHours(horas)), ahora))
         val ultima = noches.keys.maxOrNull()
         EstadoSalud.suenoLeido(context, ahora, ultima, ultima?.let { noches[it] })
 
@@ -68,6 +53,25 @@ object Sueno {
                 }
             }
         }
+    }
+
+    /** Las sesiones de sueño de Samsung Health entre dos momentos. */
+    suspend fun leer(hc: HealthConnectClient, desde: Instant, hasta: Instant): List<Noche> {
+        val sesiones = mutableListOf<SleepSessionRecord>()
+        var pagina: String? = null
+        do {
+            val r = hc.readRecords(
+                ReadRecordsRequest(
+                    recordType = SleepSessionRecord::class,
+                    timeRangeFilter = TimeRangeFilter.between(desde, hasta),
+                    dataOriginFilter = setOf(DataOrigin(EntrenoFiltro.ORIGEN_SAMSUNG_HEALTH)),
+                    pageToken = pagina,
+                )
+            )
+            sesiones += r.records
+            pagina = r.pageToken
+        } while (pagina != null)
+        return sesiones.map { Noche(it.startTime, it.endTime, it.stages.map { s -> Etapa(s.startTime, s.endTime, s.stage) }) }
     }
 
     data class Etapa(val inicio: Instant, val fin: Instant, val tipo: Int)
@@ -90,6 +94,19 @@ object Sueno {
                 Math.round(seg / 360.0) / 10.0
             }
             .filterValues { it > 0.0 && it <= 24.0 }
+            .toSortedMap()
+    }
+
+    /** Un tramo dormido de la noche: de cuándo a cuándo, y los minutos dormidos (sin los ratos despierto). */
+    data class Parte(val inicio: Instant, val fin: Instant, val min: Long)
+
+    /** Lo mismo que porDia, pero con cada parte por separado: así se ve cuando dormiste en dos tandas. */
+    fun partes(noches: List<Noche>): Map<String, List<Parte>> {
+        val despierto = juntar(noches.flatMap { n -> n.etapas.filter { it.tipo in DESPIERTO }.map { it.inicio to it.fin } })
+        return juntar(noches.map { it.inicio to it.fin }).filterNot { esSiesta(it.first, it.second) }
+            .map { (a, b) -> Parte(a, b, Math.round((Duration.between(a, b).seconds - traslape(a, b, despierto)) / 60.0)) }
+            .filter { it.min > 0 }
+            .groupBy { TiempoChile.fecha(it.fin) }
             .toSortedMap()
     }
 

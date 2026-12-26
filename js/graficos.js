@@ -96,6 +96,37 @@
     }).join(''), minimo ? 'La raya es tu mínimo: ' + km(minimo) + ' h.' : '');
   }
 
+  // ---------- Salud: la noche en partes, el pulso y los pasos de 7 días ----------
+  const letraDe = (f) => 'DLMMJVS'[new Date(f + 'T12:00:00').getDay()], fechaDe = (f) => Number(f.slice(8, 10)) + '/' + Number(f.slice(5, 7));
+  // Cada parte dormida a escala; el rato despierto entre medio queda apagado.
+  function noche(partes) {
+    if (!partes.length) return '';
+    const t = [];
+    partes.forEach((x, i) => { if (i) t.push(['despierto', x.inicio - partes[i - 1].fin]); t.push(['', x.fin - x.inicio]); });
+    return `<div class="noche-partes" role="img" aria-label="${U.esc(partes.map((x) => 'de ' + U.hora(x.inicio) + ' a ' + U.hora(x.fin)).join(' y '))}">${t.map(([c, ms]) => `<i class="${c}" style="flex:${Math.max(1, Math.round(ms / 6e4))}"></i>`).join('')}</div>
+      <p class="extremos"><span>${U.hora(partes[0].inicio)}</span><span>${U.hora(partes[partes.length - 1].fin)}</span></p>`;
+  }
+  function pulso(dias) {
+    const hay = dias.filter((x) => x.lpm != null); if (hay.length < 2) return '';
+    const vs = hay.map((x) => x.lpm), medio = (Math.min(...vs) + Math.max(...vs)) / 2, rango = Math.max(12, Math.max(...vs) - Math.min(...vs) + 4);   // 2 latidos de diferencia no se ven como un salto
+    const H = 64, paso = (W - 8) / dias.length, X = (i) => 4 + paso * (i + 0.5), Y = (v) => 14 + (1 - (v - medio + rango / 2) / rango) * (H - 14);
+    let d = '', sigue = false; dias.forEach((x, i) => { if (x.lpm == null) { sigue = false; return; } d += `${sigue ? 'L' : 'M'}${n1(X(i))} ${n1(Y(x.lpm))}`; sigue = true; });
+    const ult = dias.reduce((a, x, i) => (x.lpm != null ? i : a), 0);
+    return caja(H + 24, 'Pulso en reposo de los últimos 7 días', `<path class="linea-pulso traza" d="${d}"/>` + dias.map((x, i) => {
+      const act = i === dias.length - 1;
+      return marca((act ? 'Hoy' : fechaDe(x.fecha)) + ': ' + (x.lpm == null ? 'sin dato' : x.lpm + ' latidos por minuto'), zona(X(i) - paso / 2, paso, H + 20) + (x.lpm == null ? '' : `<circle class="punto-pulso ${i === ult ? 'ultimo' : ''}" cx="${n1(X(i))}" cy="${n1(Y(x.lpm))}" r="${i === ult ? 5 : 3}"/>`) +
+        `<text class="eje" x="${n1(X(i))}" y="${H + 19}" text-anchor="middle">${act ? 'hoy' : letraDe(x.fecha)}</text>`);
+    }).join(''));
+  }
+  function pasos(dias) {
+    const H = 70, tope = Math.max(1, ...dias.map((x) => x.pasos || 0)), paso = (W - 8) / dias.length, ancho = Math.min(26, paso - 8);
+    return caja(H + 28, 'Pasos de los últimos 7 días', `<line class="eje-linea" x1="4" x2="${W - 4}" y1="${H + 8}" y2="${H + 8}"/>` + dias.map((x, i) => {
+      const c = 4 + paso * (i + 0.5), h = (x.pasos || 0) / tope * H, act = i === dias.length - 1;
+      return marca((act ? 'Hoy' : fechaDe(x.fecha)) + ': ' + (x.pasos == null ? 'sin dato' : D.miles(x.pasos) + ' pasos'), zona(c - paso / 2, paso, H + 26) + (h > 0 ? `<rect class="col crece-y ${act ? 'actual' : ''}" x="${n1(c - ancho / 2)}" y="${n1(H + 8 - h)}" width="${n1(ancho)}" height="${n1(h)}" rx="${n1(Math.min(4, h / 2))}"/>` : '') +
+        `<text class="eje" x="${n1(c)}" y="${H + 23}" text-anchor="middle">${act ? 'hoy' : letraDe(x.fecha)}</text>`);
+    }).join(''));
+  }
+
   function meses(xs) {
     const tope = Math.max(1, ...xs.flatMap((m) => [m.ingresos, m.gastos])), H = 100, paso = (W - 8) / xs.length, a = Math.min(22, paso / 2 - 8);
     const col = (clase, x, v) => { const h = v / tope * H, r = Math.min(4, h); return h > 0 ? `<path class="crece-y ${clase}" d="M${n1(x)} ${H + 6}V${n1(H + 6 - h + r)}q0 -${r} 4 -${r}h${n1(a - 8)}q4 0 4 ${r}V${H + 6}Z"/>` : ''; };
@@ -172,5 +203,5 @@
     return `<svg class="mini-g" viewBox="0 0 100 40" aria-hidden="true">${vals.map((v, i) => `<rect class="col crece-y ${i === vals.length - 1 ? 'actual' : ''}" x="${n1(paso * (i + 0.5) - a / 2)}" y="${n1(39 - Math.max(1.5, v / max * 35))}" width="${n1(a)}" height="${n1(Math.max(1.5, v / max * 35))}" rx="2"/>`).join('')}</svg>`;
   }
 
-  window.OrbitaGraficos = { porMes, porDeporte, sprint, dia, tiempo, semanas, sueno, meses, acumulado, medidor, barras, ruta, mes, etapas, chispa, columnitas, km };
+  window.OrbitaGraficos = { noche, pulso, pasos, porMes, porDeporte, sprint, dia, tiempo, semanas, sueno, meses, acumulado, medidor, barras, ruta, mes, etapas, chispa, columnitas, km };
 })();

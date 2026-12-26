@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -13,11 +14,15 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.activity.addCallback
+import androidx.activity.result.ActivityResultLauncher
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.lifecycleScope
 import cl.nacho.orbita.poc.MainActivity
+import cl.nacho.orbita.poc.health.HealthSyncManager
 import cl.nacho.orbita.poc.health.HealthSyncScheduler
 import cl.nacho.orbita.poc.util.EstadoSalud
 import java.io.ByteArrayInputStream
@@ -33,6 +38,12 @@ class OrbitaActivity : AppCompatActivity() {
     private lateinit var web: WebView
     private var pidioConectar = false
 
+    private val pedirPermisosSalud: ActivityResultLauncher<Set<String>> =
+        registerForActivityResult(PermissionController.createRequestPermissionResultContract()) {
+            Nube.enviarPendientes(applicationContext)   // el sueño también pudo quedar permitido
+            web.evaluateJavascript("dispatchEvent(new Event('orbita-salud'))", null)
+        }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,6 +54,7 @@ class OrbitaActivity : AppCompatActivity() {
             settings.domStorageEnabled = true
             settings.allowFileAccess = false
             settings.allowContentAccess = false
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS   // lo que se escribe aquí no se ofrece guardar en Google ni Samsung
             webViewClient = Pantallas()
             addJavascriptInterface(Puente(), "OrbitaNativo")
         }
@@ -107,6 +119,28 @@ class OrbitaActivity : AppCompatActivity() {
         /** Avisos del banco resueltos desde la notificación: la pantalla los saca de "Por revisar" sin esperar al cerebro. */
         @JavascriptInterface
         fun revisados(): String = Revisados.json(applicationContext)
+
+        /** Pestaña Salud: sueño por partes, pulso y pasos. Se lee aquí y se entrega a la pantalla; no pasa por el cerebro. */
+        @JavascriptInterface
+        fun leerSalud() {
+            lifecycleScope.launch {
+                val r = withContext(Dispatchers.IO) { Salud.leer(applicationContext) }
+                web.evaluateJavascript("window.__orbitaSalud&&__orbitaSalud(${JSONObject.quote(r)})", null)
+            }
+        }
+
+        @JavascriptInterface
+        fun permisosSalud() = runOnUiThread {
+            if (HealthConnectClient.getSdkStatus(this@OrbitaActivity) != HealthConnectClient.SDK_AVAILABLE) ajustes()
+            else pedirPermisosSalud.launch(HealthSyncManager.permisosARequerir(HealthConnectClient.getOrCreate(this@OrbitaActivity)))
+        }
+
+        /** Ficha médica: se lee y se guarda solo en este celular (FichaMedica). */
+        @JavascriptInterface
+        fun ficha(): String = FichaMedica.leer(applicationContext)
+
+        @JavascriptInterface
+        fun guardarFicha(texto: String): Boolean = FichaMedica.guardar(applicationContext, texto)
 
         @JavascriptInterface
         fun ajustes() = runOnUiThread { startActivity(Intent(this@OrbitaActivity, MainActivity::class.java)) }

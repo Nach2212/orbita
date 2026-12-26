@@ -240,6 +240,7 @@
       if (c.casilla) return `<label class="campo casilla" data-campo="${c.id}"><input type="checkbox" id="${id}"> ${esc(c.nombre)}</label>`;
       return `<label class="campo" data-campo="${c.id}"><span>${esc(c.nombre)}</span>${c.opciones
         ? `<select id="${id}">${c.opciones.map(([k, t]) => `<option value="${esc(k)}" ${String(k) === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`
+        : c.largo ? `<textarea id="${id}" rows="2" autocomplete="off" maxlength="600">${esc(v)}</textarea>`
         : `<input id="${id}" type="${c.tipo || 'text'}" ${c.numero ? 'inputmode="numeric"' : ''} value="${esc(v)}" autocomplete="off" maxlength="120">`}</label>`;
     };
     d.innerHTML = `<form><h2>${esc(titulo)}</h2>${nota ? `<p>${esc(nota)}</p>` : ''}${campos.map(campo).join('')}<p class="lv-crit" role="alert"></p>

@@ -6,6 +6,9 @@ import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.RestingHeartRateRecord
+import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
@@ -33,6 +36,9 @@ object HealthSyncManager {
     )
 
     val PERMISO_SUENO: String = HealthPermission.getReadPermission(androidx.health.connect.client.records.SleepSessionRecord::class)
+    val PERMISO_PULSO: String = HealthPermission.getReadPermission(HeartRateRecord::class)
+    val PERMISO_REPOSO: String = HealthPermission.getReadPermission(RestingHeartRateRecord::class)
+    val PERMISO_PASOS: String = HealthPermission.getReadPermission(StepsRecord::class)
 
     data class EstadoHealthConnect(
         val disponible: Boolean,
@@ -63,6 +69,8 @@ object HealthSyncManager {
         }
         // sueño: opcional, para el plan de entreno. Si no lo das, los entrenos siguen igual.
         extras.add(PERMISO_SUENO)
+        // pulso y pasos: opcionales, solo para la pestaña Salud. No salen del celular.
+        extras += listOf(PERMISO_PULSO, PERMISO_REPOSO, PERMISO_PASOS)
         return PERMISOS_BASE + extras
     }
 
@@ -89,6 +97,9 @@ object HealthSyncManager {
         HealthPermission.getReadPermission(ExerciseSessionRecord::class) -> "Ejercicio"
         HealthPermission.getReadPermission(DistanceRecord::class) -> "Distancia"
         PERMISO_SUENO -> "Sueño"
+        PERMISO_PULSO -> "Pulso"
+        PERMISO_REPOSO -> "Pulso en reposo"
+        PERMISO_PASOS -> "Pasos"
         HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND -> "segundo plano"
         HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY -> "historial"
         else -> p.substringAfterLast('.')

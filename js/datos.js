@@ -276,7 +276,21 @@
     return { cosas, sinLeer: otras.filter((x) => x.estado === 'sin leer').map((x) => x.que), completa: !!r, revisado: (r && r.revisado) || null, enlaces: (r && r.enlaces) || {} };
   }
 
-  const api = { porDeporte, claveDeporte, nombreDeporte, distancia, tituloCorto, deporteDe, tiposDe, tipoElegido, porRevisar, semanaEntreno, puedeAnotarse, tipoDe, diaCorto, ultimoSaldo, division, claveDia, fechaCorta, textoPaso, fondos, cuentas, diasHasta, diasDe, textoDias, grupoProyecto, separarProyectos, plazos, plazosCercanos, proximos, pasosPasados, esEntreno, agenda, prioridades, nombreEntreno, nuevosPrimero, sinSentir, yaHecho, ritmo, signoMovimiento };
+  // ---------- salud (js/vistas/salud.js) ----------
+  const horasMin = (m) => { const h = Math.floor(m / 60), r = Math.round(m % 60); return h ? h + ' h' + (r ? ' ' + r + ' min' : '') : r + ' min'; };
+  const miles = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '.');
+  // Lo normal en ti: entre qué valores se mueve, sin contar el último y sin los más raros de cada lado. Con menos de 5 anteriores no se dice.
+  function rangoNormal(dias) {
+    const xs = dias.slice(0, -1).map((x) => x.lpm).sort((a, b) => a - b), n = Math.floor(xs.length * 0.1);
+    return xs.length < 5 ? null : [xs[n], xs[xs.length - 1 - n]];
+  }
+  // Los últimos n días hasta hoy, con null donde no hay dato: un hueco se ve como hueco.
+  function ultimosDias(dias, hoy, n) {
+    const [a, m, d] = hoy.split('-').map(Number), de = new Map(dias.map((x) => [x.fecha, x.lpm]));
+    return Array.from({ length: n }, (_, i) => { const f = new Date(Date.UTC(a, m - 1, d - (n - 1 - i))).toISOString().slice(0, 10); return { fecha: f, lpm: de.has(f) ? de.get(f) : null }; });
+  }
+
+  const api = { horasMin, enLista: varios, miles, rangoNormal, ultimosDias, porDeporte, claveDeporte, nombreDeporte, distancia, tituloCorto, deporteDe, tiposDe, tipoElegido, porRevisar, semanaEntreno, puedeAnotarse, tipoDe, diaCorto, ultimoSaldo, division, claveDia, fechaCorta, textoPaso, fondos, cuentas, diasHasta, diasDe, textoDias, grupoProyecto, separarProyectos, plazos, plazosCercanos, proximos, pasosPasados, esEntreno, agenda, prioridades, nombreEntreno, nuevosPrimero, sinSentir, yaHecho, ritmo, signoMovimiento };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.OrbitaDatos = api;
 })(typeof window !== 'undefined' ? window : globalThis);

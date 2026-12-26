@@ -4,7 +4,7 @@ name: App Android (Órbita)
 # no como versión pública. No toca main. Firma oficial con los secretos FIRMA_KEYSTORE_B64 y FIRMA_CLAVE; sin ellos, la de prueba.
 on:
   push:
-    branches: [app-oficial]
+    branches: [app-oficial, app-4.1-salud]
     paths: ["android/**", "index.html", "css/**", "js/**", "icons/**", "manifest.webmanifest", ".github/workflows/android.yml"]
   workflow_dispatch:
 
@@ -74,7 +74,7 @@ jobs:
       - name: Nombre del APK
         run: |
           APK=$(ls android/app/build/outputs/apk/completa/release/*.apk | head -1)
-          NOMBRE="Orbita-4.0.1-$(TZ=America/Santiago date +%Y-%m-%d)-${GITHUB_RUN_NUMBER}-${FIRMA}.apk"
+          NOMBRE="Orbita-4.1-$(TZ=America/Santiago date +%Y-%m-%d)-${GITHUB_RUN_NUMBER}-${FIRMA}.apk"
           mkdir -p salida && cp "$APK" "salida/$NOMBRE"
           echo "NOMBRE=$NOMBRE" >> "$GITHUB_ENV"
           echo "::notice::APK listo: $NOMBRE ($(sha256sum "salida/$NOMBRE" | cut -c1-16))"
