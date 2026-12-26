@@ -4,17 +4,17 @@
   const U = window.OrbitaUI, D = window.OrbitaDatos, G = window.OrbitaGraficos, N = window.OrbitaNativo;
   const hay = !!(N && typeof N.leerSalud === 'function');
   const FRESCO = 5 * 60e3;
-  let leido = null, leidoEn = 0, leyendo = 0, vista = null;
+  let leido = null, leidoEn = 0, leyendo = 0, vista = null, cabeza = '';
 
   // ---------- lectura ----------
-  function pedir(ahora) { if (Date.now() - leyendo < 20e3) return; leyendo = ahora || Date.now(); N.leerSalud(); }
+  function pedir() { if (Date.now() - leyendo < 20e3) return; leyendo = Date.now(); N.leerSalud(); }
   window.__orbitaSalud = (texto) => {
     leyendo = 0; leidoEn = Date.now();
     try { leido = JSON.parse(texto); } catch (e) { leido = { error: 'No pude leer Health Connect.' }; }
     repintar();
   };
   const abierta = () => /^#ejercicio\/salud$/.test(location.hash);
-  function repintar() { if (vista && abierta()) pintar(vista); }
+  function repintar() { if (vista && abierta()) pintar(vista, cabeza); }
   if (hay) {
     addEventListener('orbita-salud', () => { leyendo = 0; pedir(); });   // recién se dieron permisos
     document.addEventListener('visibilitychange', () => { if (!document.hidden && abierta()) pedir(); });
@@ -27,12 +27,12 @@
   const vacio = (t) => `<p class="vacio">${U.esc(t)}</p>`;
   const permiso = (que) => `<p class="vacio">Falta tu permiso para leer ${que}.</p><button class="enlace" data-permisos>Dar permiso</button><p class="pie">Si no se abre nada, actívalo en Health Connect, Permisos de apps, Órbita.</p>`;
   const falta = (d, que) => (d.falta || []).includes(que);
-  const activar = (que) => `${SIN} Revisa que ${que} esté activado en Samsung Health: Ajustes, Health Connect.`;
+  const activar = (que) => `${SIN} En Samsung Health, Ajustes, Health Connect: deja ${que}.`;
 
   function sueno(d) {
     if (falta(d, 'sueno')) return seccion('p-lila', 'Sueño', '', permiso('el sueño'));
     if (d.sueno_error) return seccion('p-lila', 'Sueño', '', vacio(d.sueno_error));
-    const s = d.sueno; if (!s) return seccion('p-lila', 'Sueño', '', vacio(activar('Sueño')));
+    const s = d.sueno; if (!s) return seccion('p-lila', 'Sueño', '', vacio(activar('Sueño activado')));
     const xs = s.partes, vieja = s.fecha !== d.hoy ? `Noche del ${diaMes(s.fecha)}. La de hoy todavía no llega.` : '';
     const partes = xs.length > 1 ? `En ${xs.length} partes: ${D.enLista(xs.map((x) => D.horasMin(x.min)))}` : '';
     return seccion('p-lila', 'Sueño', D.horasMin(s.min), `${vieja ? `<p class="sub">${vieja}</p>` : ''}${partes ? `<p class="sub">${partes}</p>` : ''}${G.noche(xs)}`);
@@ -40,7 +40,7 @@
   function pulso(d) {
     if (falta(d, 'pulso')) return seccion('p-rosa', 'Pulso en reposo', '', permiso('el pulso'));
     if (d.pulso_error) return seccion('p-rosa', 'Pulso en reposo', '', vacio(d.pulso_error));
-    const p = d.pulso; if (!p) return seccion('p-rosa', 'Pulso en reposo', '', vacio(activar('Frecuencia cardiaca')) + '<p class="pie">El reloj tiene que medir el pulso solo, también mientras duermes.</p>');
+    const p = d.pulso; if (!p) return seccion('p-rosa', 'Pulso en reposo', '', vacio(activar('Frecuencia cardiaca activada')) + '<p class="pie">El reloj tiene que medir el pulso solo, también mientras duermes.</p>');
     const u = p.dias[p.dias.length - 1], r = D.rangoNormal(p.dias), noche = p.fuente === 'noche';
     return seccion('p-rosa', 'Pulso en reposo', `${u.lpm}<i>lpm</i>`, `${u.fecha !== d.hoy ? `<p class="sub">Del ${diaMes(u.fecha)}. El de hoy todavía no llega.</p>` : ''}
       <p class="sub">${r ? (r[0] === r[1] ? `Lo normal en ti: ${r[0]}` : `Lo normal en ti: ${r[0]} a ${r[1]}`) : 'Con 6 noches te digo cuál es tu normal.'}</p>${G.pulso(D.ultimosDias(p.dias, d.hoy, 7))}
@@ -49,7 +49,7 @@
   function pasos(d) {
     if (falta(d, 'pasos')) return seccion('', 'Pasos', '', permiso('los pasos'));
     if (d.pasos_error) return seccion('', 'Pasos', '', vacio(d.pasos_error));
-    if (!d.pasos) return seccion('', 'Pasos', '', vacio(activar('Pasos')));
+    if (!d.pasos) return seccion('', 'Pasos', '', vacio(activar('Pasos activado')));
     const h = d.pasos[d.pasos.length - 1].pasos;
     return seccion('', 'Pasos', h == null ? '' : `${D.miles(h)}<i>hoy</i>`, (h == null ? vacio('Los de hoy todavía no llegan.') : '') + G.pasos(d.pasos));
   }
@@ -69,11 +69,11 @@
     enviar: (x) => { document.getElementById('dialogo').innerHTML = ''; const ok = N.guardarFicha(JSON.stringify(x)); U.toast(ok ? 'Ficha guardada en este celular' : 'No se guardó.', ok ? null : { texto: 'Reintentar', hacer: () => editar(x) }); repintar(); } }); };
 
   // ---------- la pestaña ----------
-  function pintar(v) {
-    vista = v;
+  function pintar(v, arriba) {
+    vista = v; cabeza = arriba;
     if (!leido || Date.now() - leidoEn > FRESCO) pedir();
     const estaba = v.querySelector('[data-plegable="ficha"]'), abiertaFicha = estaba && estaba.open, d = leido;
-    v.innerHTML = `<header class="titulo"><h1>Ejercicio</h1></header>${pestanas(true)}<div class="salud">
+    v.innerHTML = `${arriba}${pestanas(true)}<div class="salud">
       ${!d ? '<p class="vacio">Leyendo del reloj…</p>' : d.error ? vacio(d.error) : sueno(d) + pulso(d) + pasos(d)}${ficha()}</div>`;
     if (abiertaFicha) v.querySelector('[data-plegable="ficha"]').open = true;
     v.onclick = (e) => { if (e.target.closest('[data-permisos]')) N.permisosSalud(); else if (e.target.closest('[data-ficha]')) editar(); };

@@ -60,13 +60,13 @@
   const camino = (p) => `<section class="sec p-lila"><h2>Camino al sprint</h2>${G.sprint(p)}</section>`;
 
   window.OrbitaVistas.ejercicio = function (v, d) {
-    if (S.abierta()) return S.pintar(v);
-    const p = d.deporte, ahora = Date.now();
-    if (!p || !p.ok) { v.innerHTML = `<header class="titulo"><h1>Ejercicio</h1></header>${S.pestanas()}${U.falta('Tus entrenos necesitan algo', p && p.falta)}`; return; }
+    const p = d.deporte, ahora = Date.now(), cabeza = `<header class="titulo"><h1>Ejercicio</h1>${p && p.ok && p.meta ? `<p>Meta: ${U.esc(p.meta)}</p>` : ''}</header>`;
+    if (S.abierta()) return S.pintar(v, cabeza);
+    if (!p || !p.ok) { v.innerHTML = `${cabeza}${S.pestanas()}${U.falta('Tus entrenos necesitan algo', p && p.falta)}`; return; }
     const u = p.ultimo, sem = D.semanaEntreno(p, ahora), hoy = D.agenda(d.eventos, ahora).hoy.find((e) => D.esEntreno(e) && !D.yaHecho(sem, e));
     const sig = sem && sem.siguiente, cambio = ((sem && sem.entrenos.find((x) => x.cambio && D.diasHasta(x.inicio, ahora) === 0)) || {}).cambio;
     const dias = p.dias || p.ultimos || [], meta = Number((String(p.meta || '').match(/(\d{1,3})\s*k/i) || [])[1]) || 0, largo = Math.max(0, ...dias.filter((x) => x.fecha > ahora - 28 * 864e5).filter((x) => x.grupo === 'trote').map((x) => x.km || 0));
-    v.innerHTML = `<header class="titulo"><h1>Ejercicio</h1>${p.meta ? `<p>Meta: ${U.esc(p.meta)}</p>` : ''}</header>${S.pestanas()}
+    v.innerHTML = `${cabeza}${S.pestanas()}
       ${u && u.dolor >= 6 ? `<p class="destacado lv-crit">Dolor ${u.dolor} de 10${u.zona ? ' en ' + U.esc(u.zona.toLowerCase()) : ''} en tu último registro. Hoy conviene descanso o movilidad.</p>` : ''}
       <div class="dos"><div>
         <section class="sec"><h2>Hoy</h2>${cambio ? `<p class="destacado">${cambio.nombre} en vez de ${cambio.por}</p><p class="sub">Listo por hoy.</p>` : hoy ? `<p class="destacado">${U.esc(D.tituloCorto(hoy.titulo))}</p>${hoy.todoElDia ? '' : `<p class="sub">A las ${U.hora(hoy.inicio)}</p>`}` : `<p class="vacio">${sem && sem.listoHoy ? 'Listo por hoy.' : 'No queda entreno en tu calendario.'}</p>${sig ? `<p class="sub">Lo siguiente: ${U.esc(D.tituloCorto(sig.titulo))}, ${D.diaCorto(sig.inicio)} a las ${U.hora(sig.inicio)}</p>` : ''}`}</section>

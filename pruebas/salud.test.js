@@ -14,7 +14,7 @@ function app(N, hash = '#ejercicio/salud') {
   return { w, v, eventos, dialogo, S: w.OrbitaSalud };
 }
 const nativo = (datos, extra = {}) => { const N = { lecturas: 0, guardado: null, leerSalud() { N.lecturas++; }, ficha: () => N.guardado || '{}', guardarFicha(t) { N.guardado = t; return true; }, permisosSalud() { N.pidio = true; }, pedir() { throw new Error('la pestaña Salud no debe hablar con el cerebro'); }, ...extra }; N.datos = datos; return N; };
-const ver = (datos, extra) => { const N = nativo(datos, extra), x = app(N); x.S.pintar(x.v); a.equal(N.lecturas, 1); x.w.__orbitaSalud(JSON.stringify(datos)); a.ok(!/NaN|undefined|Infinity|null/.test(x.v.innerHTML), x.v.innerHTML); return { ...x, N, html: x.v.innerHTML }; };
+const ver = (datos, extra) => { const N = nativo(datos, extra), x = app(N); x.S.pintar(x.v, ''); a.equal(N.lecturas, 1); x.w.__orbitaSalud(JSON.stringify(datos)); a.ok(!/NaN|undefined|Infinity|null/.test(x.v.innerHTML), x.v.innerHTML); return { ...x, N, html: x.v.innerHTML }; };
 const COMPLETO = { hoy: '2026-12-26', falta: [],
   sueno: { fecha: '2026-12-26', min: 450, partes: [{ inicio: T('2026-12-26T00:50:00'), fin: T('2026-12-26T05:20:00'), min: 270 }, { inicio: T('2026-12-26T05:40:00'), fin: T('2026-12-26T08:40:00'), min: 180 }] },
   pulso: { fuente: 'noche', dias: [54, 53, 56, 54, 53, 55, 54].map((lpm, i) => ({ fecha: DIAS[i], lpm })) },
@@ -44,7 +44,7 @@ test('una noche o un pulso que no son de hoy dicen de cuándo son', () => {
 });
 test('un error o algo que no se entiende no deja la pestaña en blanco', () => {
   a.match(ver({ error: 'Health Connect no está disponible.' }).html, /no está disponible/); a.match(ver({ ...COMPLETO, pasos: undefined, pasos_error: 'No pude leerlo.' }).html, /No pude leerlo/);
-  const x = app(nativo()); x.S.pintar(x.v); a.match(x.v.innerHTML, /Leyendo del reloj/); x.w.__orbitaSalud('basura'); a.match(x.v.innerHTML, /No pude leer Health Connect/);
+  const x = app(nativo()); x.S.pintar(x.v, ''); a.match(x.v.innerHTML, /Leyendo del reloj/); x.w.__orbitaSalud('basura'); a.match(x.v.innerHTML, /No pude leer Health Connect/);
 });
 test('ficha: vacía dice Sin llenar, muestra lo guardado sin interpretar HTML y avisa si no se pudo leer', () => {
   a.equal((ver(COMPLETO).html.match(/Sin llenar/g) || []).length, 6);
