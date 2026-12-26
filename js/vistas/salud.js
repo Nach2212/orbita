@@ -4,7 +4,7 @@
   const U = window.OrbitaUI, D = window.OrbitaDatos, G = window.OrbitaGraficos, N = window.OrbitaNativo;
   const hay = !!(N && typeof N.leerSalud === 'function');
   const FRESCO = 5 * 60e3;
-  let leido = null, leidoEn = 0, leyendo = 0, vista = null, cabeza = '';
+  let leido = null, leidoEn = 0, leyendo = 0, vista = null, cabeza = '', planilla = null;   // planilla: el sueño que guardó el cerebro (mínimo, y respaldo si el celular no puede leer)
 
   // ---------- lectura ----------
   function pedir() { if (Date.now() - leyendo < 20e3) return; leyendo = Date.now(); N.leerSalud(); }
@@ -14,7 +14,7 @@
     repintar();
   };
   const abierta = () => /^#ejercicio\/salud$/.test(location.hash);
-  function repintar() { if (vista && abierta()) pintar(vista, cabeza); }
+  function repintar() { if (vista && abierta()) pintar(vista, cabeza, planilla); }
   if (hay) {
     addEventListener('orbita-salud', () => { leyendo = 0; pedir(); });   // recién se dieron permisos
     document.addEventListener('visibilitychange', () => { if (!document.hidden && abierta()) pedir(); });
@@ -30,13 +30,29 @@
   const activar = (que) => `${SIN} En Samsung Health, Ajustes, Health Connect: deja ${que}.`;
 
   function sueno(d) {
-    if (falta(d, 'sueno')) return seccion('p-lila', 'Sueño', '', permiso('el sueño'));
-    if (d.sueno_error) return seccion('p-lila', 'Sueño', '', vacio(d.sueno_error));
-    const s = d.sueno; if (!s) return seccion('p-lila', 'Sueño', '', vacio(activar('Sueño activado')));
+    // sin lectura del celular se muestra lo que ya está en la planilla: siempre un solo total por noche
+    if (falta(d, 'sueno')) return seccion('p-lila', 'Sueño', '', permiso('el sueño')) + delCerebro_();
+    if (d.sueno_error) return delCerebro_() || seccion('p-lila', 'Sueño', '', vacio(d.sueno_error));
+    const s = d.sueno; if (!s) return delCerebro_() || seccion('p-lila', 'Sueño', '', vacio(activar('Sueño activado')));
+    const minimo = (planilla && planilla.minimo) || 0, con = (s.dias || []).filter((x) => x.horas > 0), poco = !!minimo && s.fecha === d.hoy && s.min < minimo * 60;
     const xs = s.partes, vieja = s.fecha !== d.hoy ? `Noche del ${diaMes(s.fecha)}. La de hoy todavía no llega.` : '';
     const partes = xs.length > 1 ? `En ${xs.length} partes: ${D.enLista(xs.map((x) => D.horasMin(x.min)))}` : '';
-    return seccion('p-lila', 'Sueño', D.horasMin(s.min), `${vieja ? `<p class="sub">${vieja}</p>` : ''}${partes ? `<p class="sub">${partes}</p>` : ''}${G.noche(xs)}`);
+    return seccion('p-lila', 'Sueño', D.horasMin(s.min), `${vieja ? `<p class="sub">${vieja}</p>` : ''}${partes ? `<p class="sub">${partes}</p>` : ''}${G.noche(xs)}${poco ? bajo(minimo) : ''}
+      ${con.length > 1 ? `<h3>Tus últimas 7 noches</h3>${G.sueno(s.dias, minimo)}<p class="sub">Promedio: ${horas(con.reduce((a, x) => a + x.horas, 0) / con.length)}</p>` : ''}${sinMandar()}`);
   }
+  const horas = (n) => String(Math.round(n * 10) / 10).replace('.', ',') + ' h';
+  const bajo = (m) => `<p class="sub lv-warn">Bajo tu mínimo de ${horas(m)}. Si hoy tienes un entreno fuerte, el plan te puede proponer moverlo.</p>`;
+  // El sueño que guardó el cerebro. En el celular es solo el respaldo; en la web, que no lee el reloj, sale en Entreno.
+  function delCerebro(s) {
+    if (!s || !s.ok) return '';
+    const a = s.anoche, poco = a && s.minimo && a.horas < s.minimo;
+    const arriba = a ? `<p class="destacado">${horas(a.horas)} anoche</p>${poco ? bajo(s.minimo) : ''}`
+      : s.ultimo ? vacio(`Anoche todavía no llega. La última fue de ${horas(s.ultimo.horas)}, el ${diaMes(s.ultimo.fecha)}.`) : vacio('Todavía no llega ninguna noche del reloj.');
+    return seccion('p-lila', 'Sueño', '', `${arriba}${(s.dias || []).some((x) => x.horas > 0) ? G.sueno(s.dias, s.minimo) : ''}${s.promedio ? `<p class="sub">Promedio de 7 noches: ${horas(s.promedio)}</p>` : ''}`);
+  }
+  const delCerebro_ = () => (planilla && planilla.ok && (planilla.dias || []).some((x) => x.horas > 0) ? delCerebro(planilla) : '');
+  // Se lee bien, pero no llegó a la planilla: el plan de entreno no lo ve.
+  function sinMandar() { let e = ''; try { e = JSON.parse(N.salud()).sueno_error || ''; } catch (x) { /* sin estado */ } return e ? `<p class="pie">${U.esc(e)}</p>` : ''; }
   function pulso(d) {
     if (falta(d, 'pulso')) return seccion('p-rosa', 'Pulso en reposo', '', permiso('el pulso'));
     if (d.pulso_error) return seccion('p-rosa', 'Pulso en reposo', '', vacio(d.pulso_error));
@@ -61,25 +77,38 @@
   function ficha() {
     const f = leerFicha(), algo = f && CAMPOS.some(([k]) => f[k]);
     return `<section class="sec p-gris ficha"><details data-plegable="ficha"><summary><h2>Ficha médica<span class="abrir"></span></h2><p class="sub">Guardada solo en este celular</p></summary>
-      ${f ? `<dl>${CAMPOS.map(([k, t]) => `<dt>${t}</dt><dd${f[k] ? '' : ' class="nada"'}>${U.esc(f[k] || 'Sin llenar')}</dd>`).join('')}</dl><button class="btn ancho" data-ficha>${algo ? 'Cambiar' : 'Llenar mi ficha'}</button>
+      ${f ? `<dl>${CAMPOS.map(([k, t]) => `<dt>${t}</dt><dd${f[k] ? '' : ' class="nada"'}>${U.esc(f[k] || 'Sin llenar')}</dd>`).join('')}</dl>${algo ? '<button class="btn ancho" data-ficha>Cambiar</button>' : '<button class="btn primario ancho" data-pegar>Pegar mi ficha</button><button class="btn ancho" data-ficha>Escribirla</button>'}
       <p class="pie">Si desinstalas Órbita o cambias de celular, hay que escribirla de nuevo.</p>` : vacio('No pude leer la ficha de este celular.')}</details></section>`;
   }
-  const editar = (y) => { const f = y || leerFicha() || {}; U.formulario({ titulo: 'Ficha médica', nota: 'Queda guardada solo en este celular.', si: 'Guardar',
+  const editar = (y, nota) => { const f = y || leerFicha() || {}; U.formulario({ titulo: 'Ficha médica', nota: nota || 'Queda guardada solo en este celular.', si: 'Guardar',
     campos: CAMPOS.map(([id, nombre, op]) => ({ id, nombre, valor: f[id], ...(op ? { opciones: [['', 'Sin llenar']].concat(op.map((x) => [x, x])) } : { largo: true }) })),
     enviar: (x) => { document.getElementById('dialogo').innerHTML = ''; const ok = N.guardarFicha(JSON.stringify(x)); U.toast(ok ? 'Ficha guardada en este celular' : 'No se guardó.', ok ? null : { texto: 'Reintentar', hacer: () => editar(x) }); repintar(); } }); };
 
+  // La ficha escrita como texto en el chat ("Alergias: …", una por línea): la copia, la pega aquí, la revisa y recién ahí se guarda.
+  const ETIQUETAS = [['sangre', 'tipo de sangre'], ['alergias', 'alergias?'], ['remedios', 'remedios?(?: que tomas)?'], ['lesiones', 'lesiones(?: u operaciones)?'], ['contacto', 'contacto(?: de emergencia)?'], ['prevision', 'fonasa o isapre|previsi[oó]n']];
+  function deTexto(t) {
+    const f = {}; let k = '';
+    String(t || '').split(/\r?\n/).forEach((linea) => {
+      const l = linea.replace(/\*\*/g, '').replace(/^\s*[-•]\s*/, '').trim(), e = ETIQUETAS.find(([, x]) => new RegExp('^(?:' + x + ')\\s*:', 'i').test(l));
+      if (e) { k = e[0]; f[k] = l.slice(l.indexOf(':') + 1).trim(); } else if (!l || CAMPOS.find(([id]) => id === k)?.[2]) k = ''; else if (k) f[k] = (f[k] ? f[k] + '\n' : '') + l;
+    });
+    CAMPOS.forEach(([id, , op]) => { if (op && f[id]) { const y = f[id].toLowerCase().replace(/\./g, '') + ' '; f[id] = op.find((x) => y.startsWith(x.toLowerCase() + ' ')) || ''; } });
+    return Object.values(f).some(Boolean) ? f : null;
+  }
+  function pegar() { const f = deTexto(N.copiado()); if (f) editar(f, 'Revisa que esté todo bien y toca Guardar. Queda solo en este celular.'); else U.toast('No encontré una ficha copiada. Copia el mensaje del chat y toca de nuevo.'); }
+
   // ---------- la pestaña ----------
-  function pintar(v, arriba) {
-    vista = v; cabeza = arriba;
+  function pintar(v, arriba, delCerebro) {
+    vista = v; cabeza = arriba; planilla = delCerebro;
     if (!leido || Date.now() - leidoEn > FRESCO) pedir();
     const estaba = v.querySelector('[data-plegable="ficha"]'), abiertaFicha = estaba && estaba.open, d = leido;
     v.innerHTML = `${arriba}${pestanas(true)}<div class="salud">
-      ${!d ? '<p class="vacio">Leyendo del reloj…</p>' : d.error ? vacio(d.error) : sueno(d) + pulso(d) + pasos(d)}${ficha()}</div>`;
+      ${!d ? '<p class="vacio">Leyendo del reloj…</p>' : d.error ? vacio(d.error) + delCerebro_() : sueno(d) + pulso(d) + pasos(d)}${ficha()}</div>`;
     if (abiertaFicha) v.querySelector('[data-plegable="ficha"]').open = true;
-    v.onclick = (e) => { if (e.target.closest('[data-permisos]')) N.permisosSalud(); else if (e.target.closest('[data-ficha]')) editar(); };
+    v.onclick = (e) => { if (e.target.closest('[data-permisos]')) N.permisosSalud(); else if (e.target.closest('[data-pegar]')) pegar(); else if (e.target.closest('[data-ficha]')) editar(); };
   }
   // Las dos pestañas de Ejercicio. Son enlaces: "atrás" vuelve a Entreno. En la web, sin el celular, no hay pestaña Salud.
   const pestanas = (salud) => (hay ? `<nav class="pestanas dos-pestanas" aria-label="Ejercicio"><a href="#ejercicio"${salud ? '' : ' aria-current="page"'}>Entreno</a><a href="#ejercicio/salud"${salud ? ' aria-current="page"' : ''}>Salud</a></nav>` : '');
 
-  window.OrbitaSalud = { hay, abierta: () => hay && abierta(), pintar, pestanas };
+  window.OrbitaSalud = { hay, abierta: () => hay && abierta(), pintar, pestanas, delCerebro, deTexto };
 })();

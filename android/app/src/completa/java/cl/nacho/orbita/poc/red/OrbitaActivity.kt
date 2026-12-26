@@ -2,6 +2,7 @@ package cl.nacho.orbita.poc.red
 
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -37,6 +38,7 @@ class OrbitaActivity : AppCompatActivity() {
 
     private lateinit var web: WebView
     private var pidioConectar = false
+    private val portapapeles by lazy { getSystemService(CLIPBOARD_SERVICE) as ClipboardManager }
 
     private val pedirPermisosSalud: ActivityResultLauncher<Set<String>> =
         registerForActivityResult(PermissionController.createRequestPermissionResultContract()) {
@@ -48,6 +50,7 @@ class OrbitaActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         HealthSyncScheduler.programar(this)
+        portapapeles
         web = WebView(this).apply {
             setBackgroundColor(Color.TRANSPARENT)
             settings.javaScriptEnabled = true
@@ -139,6 +142,12 @@ class OrbitaActivity : AppCompatActivity() {
         @JavascriptInterface
         fun ficha(): String = FichaMedica.leer(applicationContext)
 
+        /** Lo copiado, solo cuando él toca "Pegar mi ficha". No se guarda: queda en el formulario hasta que toque Guardar. */
+        @JavascriptInterface
+        fun copiado(): String = try {
+            portapapeles.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString().orEmpty().take(5000)
+        } catch (e: RuntimeException) { "" }
+
         @JavascriptInterface
         fun guardarFicha(texto: String): Boolean = FichaMedica.guardar(applicationContext, texto)
 
@@ -185,7 +194,7 @@ class OrbitaActivity : AppCompatActivity() {
         private const val HOST = "appassets.androidplatform.net"
         private const val ORIGEN = "https://$HOST"
         private const val VISTA = "vista"
-        private val VISTAS = setOf("hoy", "casa", "finanzas", "ejercicio", "proyectos", "proyectos/fondos", "estado", "revisar")
+        private val VISTAS = setOf("hoy", "casa", "finanzas", "ejercicio", "ejercicio/salud", "proyectos", "proyectos/fondos", "estado", "revisar")
         private val TIPOGRAFIA = setOf("fonts.googleapis.com", "fonts.gstatic.com")
 
         fun abrir(context: Context, vista: String): Intent = Intent(context, OrbitaActivity::class.java).putExtra(VISTA, vista)

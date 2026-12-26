@@ -65,6 +65,7 @@ class AvisosOrbitaTest {
         assertEquals("revisar", AvisosOrbita.destino(uno("3 cosas no calzan", "x", "revision")))
         val f = uno("Órbita necesita atención", "Una fuente lleva más de 24 horas sin datos. Revisa Órbita.", "fuentes")
         assertEquals("estado", AvisosOrbita.destino(f))
+        assertEquals("ejercicio/salud", AvisosOrbita.destino(uno("Dormiste 4,5 h", "x", "plan")))
         assertTrue(f.texto.endsWith("Toca para ver cuál."))
         val esperado = mapOf("plan" to "ejercicio", "respuesta" to "ejercicio", "plazo" to "proyectos/fondos", "ocio" to "finanzas", "cierre" to "finanzas",
             "mes" to "finanzas", "aire" to "casa", "aparato" to "casa", "prioridades" to "hoy", "prueba" to "hoy", "" to "hoy")

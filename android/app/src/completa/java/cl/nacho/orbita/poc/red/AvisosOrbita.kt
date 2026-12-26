@@ -67,6 +67,7 @@ object AvisosOrbita {
     /** A qué parte de la app lleva cada aviso al tocarlo. */
     fun destino(a: Aviso): String = when {
         a.tema == "revision" || a.titulo.startsWith("Revisa tus datos") -> "revisar"
+        a.tema == "plan" && a.titulo.startsWith("Dormiste") -> "ejercicio/salud"   // el sueño vive en Salud
         a.tema == "plan" || a.tema == "respuesta" -> "ejercicio"
         a.tema == "plazo" -> "proyectos/fondos"
         a.tema == "ocio" || a.tema == "cierre" || a.tema == "mes" -> "finanzas"

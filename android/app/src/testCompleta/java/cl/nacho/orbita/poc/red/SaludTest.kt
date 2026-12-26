@@ -71,6 +71,14 @@ class SaludTest {
     }
 
     @Test
+    fun sieteNochesYLaDeHoyDiceLoMismoQueElTotal() {
+        val xs = Salud.nochesJson(LocalDate.parse("2026-12-26"), Sueno.partes(dosPartes))
+        assertEquals(7, xs.length())
+        assertEquals(7.5, xs.getJSONObject(6).getDouble("horas"), 0.0)
+        assertTrue(xs.getJSONObject(5).isNull("horas"))
+    }
+
+    @Test
     fun laFichaGuardaSoloSusSeisCampos() {
         val j = JSONObject(FichaMedica.limpiar("""{"sangre":"Sin confirmar","alergias":" polen\nmaní ","remedios":"","llave":"x","prevision":"Particular"}""")!!)
         assertEquals(setOf("sangre", "alergias", "prevision"), j.keys().asSequence().toSet())

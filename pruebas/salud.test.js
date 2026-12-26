@@ -13,10 +13,11 @@ function app(N, hash = '#ejercicio/salud') {
   const v = { innerHTML: '', querySelector: () => null };
   return { w, v, eventos, dialogo, S: w.OrbitaSalud };
 }
-const nativo = (datos, extra = {}) => { const N = { lecturas: 0, guardado: null, leerSalud() { N.lecturas++; }, ficha: () => N.guardado || '{}', guardarFicha(t) { N.guardado = t; return true; }, permisosSalud() { N.pidio = true; }, pedir() { throw new Error('la pestaña Salud no debe hablar con el cerebro'); }, ...extra }; N.datos = datos; return N; };
-const ver = (datos, extra) => { const N = nativo(datos, extra), x = app(N); x.S.pintar(x.v, ''); a.equal(N.lecturas, 1); x.w.__orbitaSalud(JSON.stringify(datos)); a.ok(!/NaN|undefined|Infinity|null/.test(x.v.innerHTML), x.v.innerHTML); return { ...x, N, html: x.v.innerHTML }; };
+const nativo = (datos, extra = {}) => { const N = { lecturas: 0, guardado: null, leerSalud() { N.lecturas++; }, ficha: () => N.guardado || '{}', guardarFicha(t) { N.guardado = t; return true; }, permisosSalud() { N.pidio = true; }, salud: () => '{}', copiado: () => N.clip || '', pedir() { throw new Error('la pestaña Salud no debe hablar con el cerebro'); }, ...extra }; N.datos = datos; return N; };
+const PLANILLA = { ok: true, minimo: 6, anoche: { fecha: '2026-12-26', horas: 7.1 }, promedio: 7.3, dias: DIAS.map((fecha) => ({ fecha, horas: 7.1 })) };
+const ver = (datos, extra, planilla) => { const N = nativo(datos, extra), x = app(N); x.S.pintar(x.v, '', planilla); a.equal(N.lecturas, 1); x.w.__orbitaSalud(JSON.stringify(datos)); a.ok(!/NaN|undefined|Infinity|null/.test(x.v.innerHTML), x.v.innerHTML); return { ...x, N, html: x.v.innerHTML }; };
 const COMPLETO = { hoy: '2026-12-26', falta: [],
-  sueno: { fecha: '2026-12-26', min: 450, partes: [{ inicio: T('2026-12-26T00:50:00'), fin: T('2026-12-26T05:20:00'), min: 270 }, { inicio: T('2026-12-26T05:40:00'), fin: T('2026-12-26T08:40:00'), min: 180 }] },
+  sueno: { fecha: '2026-12-26', min: 450, dias: [6.4, 6.5, 7.5, null, 9.4, 8, 7.5].map((horas, i) => ({ fecha: DIAS[i], horas })), partes: [{ inicio: T('2026-12-26T00:50:00'), fin: T('2026-12-26T05:20:00'), min: 270 }, { inicio: T('2026-12-26T05:40:00'), fin: T('2026-12-26T08:40:00'), min: 180 }] },
   pulso: { fuente: 'noche', dias: [54, 53, 56, 54, 53, 55, 54].map((lpm, i) => ({ fecha: DIAS[i], lpm })) },
   pasos: [6200, 9000, 4400, 11200, null, 5600, 8240].map((pasos, i) => ({ fecha: DIAS[i], pasos })) };
 
@@ -55,6 +56,26 @@ test('ficha: vacía dice Sin llenar, muestra lo guardado sin interpretar HTML y 
 test('la ficha no toca el cerebro, la memoria de la app ni la consola', () => {
   const s = leer('vistas/salud.js'); a.ok(!/OrbitaAPI|OrbitaCambios|OrbitaAcciones|localStorage|sessionStorage|console\.|fetch\(|\.pedir\(/.test(s));
   ['api.js', 'cambios.js', 'acciones.js', 'app.js'].forEach((f) => a.ok(!/guardarFicha|\.ficha\(|leerSalud|__orbitaSalud/.test(leer(f)), f));
+});
+test('todo el sueño vive en Salud: partes, 7 noches, raya del mínimo y promedio, con un solo total', () => {
+  const { html } = ver(COMPLETO, {}, PLANILLA);
+  a.match(html, /Tus últimas 7 noches/); a.match(html, /La raya es tu mínimo: 6 h/); a.match(html, /Anoche: 7,5 h/); a.match(html, /Promedio: 7,6 h/); a.match(html, /23\/12: sin dato/);
+  a.ok(!/7,1 h/.test(html), 'el total de la planilla no aparece al lado del que leyó el celular'); a.ok(!/Bajo tu mínimo/.test(html));
+  a.match(ver({ ...COMPLETO, sueno: { ...COMPLETO.sueno, min: 300 } }, {}, PLANILLA).html, /Bajo tu mínimo de 6 h/);
+});
+test('si el celular no puede leer el sueño, se muestra el de la planilla', () => {
+  const vacio = ver({ hoy: '2026-12-26', falta: [] }, {}, PLANILLA).html; a.match(vacio, /7,1 h anoche/); a.match(vacio, /Promedio de 7 noches: 7,3 h/);
+  const p = ver({ hoy: '2026-12-26', falta: ['sueno'] }, {}, PLANILLA).html; a.match(p, /Falta tu permiso para leer el sueño/); a.match(p, /7,1 h anoche/);
+});
+test('Entreno ya no dibuja el sueño en el celular, y conserva todo lo demás', () => {
+  const s = leer('vistas/ejercicio.js'); a.ok(!/Sueño'|<h2>Sueño|G\.sueno/.test(s)); a.match(s, /S\.hay \? '' : S\.delCerebro/);
+  const orden = ['<h2>Hoy', '<h2>Tu semana por deporte', '${ultimos(p.ultimos', '${camino(p)}', '${semana(sem', '<h2>Tus últimas 4 semanas', '${celular()}'].map((t) => s.lastIndexOf(t)); a.ok(orden[0] > 0); a.deepEqual(orden, orden.slice().sort((x, y) => x - y));
+});
+test('pegar la ficha: lee el texto del chat, no guarda sola y no se confunde con otra cosa', () => {
+  const { S } = app(nativo()), f = S.deTexto('**Tipo de sangre:** Sin confirmar.\r\n- **Alergias:** polen: mucho\nRemedios que tomas: uno\ndos\nLesiones u operaciones: esguince, 2020\nContacto de emergencia: Ana Ejemplo, 9 0000 0000\nFonasa o isapre: particular\n\nCopia esto y pégalo.');
+  a.deepEqual({ ...f }, { sangre: 'Sin confirmar', alergias: 'polen: mucho', remedios: 'uno\ndos', lesiones: 'esguince, 2020', contacto: 'Ana Ejemplo, 9 0000 0000', prevision: 'Particular' });
+  a.equal(S.deTexto('Previsión: cualquiera'), null); a.equal(S.deTexto('hola, ¿cómo estás?'), null); a.equal(S.deTexto(''), null); a.equal(S.deTexto('Tipo de sangre: AB negativo').sangre, 'AB negativo');
+  const x = ver(COMPLETO); a.match(x.html, /Pegar mi ficha/); a.equal(x.N.guardado, null); a.ok(!/Pegar mi ficha/.test(ver(COMPLETO, { ficha: () => '{"alergias":"polen"}' }).html));
 });
 test('en la web, sin celular, no aparece la pestaña', () => { const x = app(null); a.equal(x.S.hay, false); a.equal(x.S.pestanas(), ''); a.equal(x.S.abierta(), false); });
 

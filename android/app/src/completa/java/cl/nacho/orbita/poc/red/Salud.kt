@@ -54,7 +54,7 @@ object Salud {
             var noches: Map<String, List<Sueno.Parte>> = emptyMap()
             if (HealthSyncManager.PERMISO_SUENO in dados) parte(r, "sueno") {
                 noches = Sueno.partes(Sueno.leer(hc, ahora.minus(Duration.ofDays(DIAS_PULSO)), ahora))
-                noches.entries.lastOrNull()?.let { (fecha, xs) -> nocheJson(fecha, xs) }
+                noches.entries.lastOrNull()?.let { (fecha, xs) -> nocheJson(fecha, xs).put("dias", nochesJson(LocalDate.now(TiempoChile.ZONA_CHILE), noches)) }
             } else falta.put("sueno")
 
             val tieneReposo = HealthSyncManager.PERMISO_REPOSO in dados
@@ -128,6 +128,10 @@ object Salud {
     // ---------- lo que recibe la pantalla (js/vistas/salud.js) ----------
     fun nocheJson(fecha: String, xs: List<Sueno.Parte>): JSONObject = JSONObject().put("fecha", fecha).put("min", xs.sumOf { it.min })
         .put("partes", JSONArray(xs.map { JSONObject().put("inicio", it.inicio.toEpochMilli()).put("fin", it.fin.toEpochMilli()).put("min", it.min) }))
+
+    /** Las siete noches, la última es la de hoy. Una noche sin registro va con horas null. */
+    fun nochesJson(hoy: LocalDate, xs: Map<String, List<Sueno.Parte>>): JSONArray = JSONArray((6L downTo 0).map { hoy.minusDays(it).toString() }
+        .map { f -> JSONObject().put("fecha", f).put("horas", xs[f]?.let { ps -> Math.round(ps.sumOf { it.min } / 6.0) / 10.0 } ?: JSONObject.NULL) })
 
     /** null si no hay ninguna noche con pulso: la pantalla dice "Sin datos todavía". */
     fun pulsoJson(fuente: String, dias: Map<String, Double>): JSONObject? = if (dias.isEmpty()) null else JSONObject().put("fuente", fuente)
