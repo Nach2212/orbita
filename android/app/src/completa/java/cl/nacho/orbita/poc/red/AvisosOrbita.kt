@@ -31,7 +31,8 @@ import org.json.JSONObject
 
 /**
  * Los avisos que antes mandaba ntfy (plan de entreno, K-PLER, prioridades…) llegan a la app nueva.
- * En cada ronda: avisos_pendientes → se muestra cada uno UNA vez (aunque la ronda se repita) → avisos_vistos.
+ * En cada ronda llegan junto con el resumen (o por avisos_pendientes, si el cerebro es de los de antes) → se muestra cada uno
+ * UNA vez, aunque la ronda se repita → avisos_vistos.
  * Botones: solo los del plan (plan_responder). Cualquier otra acción que venga se ignora.
  * Con el teléfono bloqueado se ve solo "Aviso de Órbita", sin montos ni detalle.
  */
@@ -102,12 +103,28 @@ object AvisosOrbita {
 
     /** Ronda completa. Si el cerebro aún no conoce la acción, no hace nada ni deja error a la vista. */
     fun ronda(context: Context, cliente: Cliente) {
-        val reg = Registro(context)
-        reg.pendientesDeVisto().takeIf { it.isNotEmpty() }?.let { marcarVistos(cliente, reg, it) }
+        ponerseAlDia(context, cliente)
         if (!sePuedenMostrar(context)) return
         val r = cliente.llamar("avisos_pendientes")            // Cliente manda un "pedido" nuevo en cada llamada
-        if (r !is Cliente.Respuesta.Bien) return
-        val todos = leer(r.json)
+        if (r is Cliente.Respuesta.Bien) entregar(context, cliente, r.json)
+    }
+
+    /** Los que se mostraron pero no se alcanzó a decirle al cerebro. Va antes de pedir los que siguen. */
+    fun ponerseAlDia(context: Context, cliente: Cliente) {
+        val reg = Registro(context)
+        reg.pendientesDeVisto().takeIf { it.isNotEmpty() }?.let { marcarVistos(cliente, reg, it) }
+    }
+
+    /** ¿El resumen trajo los avisos? El cerebro de antes no los manda ahí: en ese caso se piden aparte. */
+    fun vienenEn(json: String): Boolean = runCatching { JSONObject(json).optJSONArray("avisos") != null }.getOrDefault(false)
+
+    /** El resumen que se guarda en el celular, sin los avisos: esos ya tienen su lugar. */
+    fun sinAvisos(json: String): String = if (!vienenEn(json)) json else JSONObject(json).apply { remove("avisos") }.toString()
+
+    /** Muestra los que faltan y le dice al cerebro cuáles ya salieron. */
+    fun entregar(context: Context, cliente: Cliente, json: String) {
+        val reg = Registro(context)
+        val todos = leer(json)
         val ahora = System.currentTimeMillis()
         val ids = mutableListOf<String>()
         for (a in nuevos(todos, reg.mostrados())) {

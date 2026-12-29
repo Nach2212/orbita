@@ -22,9 +22,9 @@ class Cliente(private val url: String, private val llave: String) {
         """{"ok":false,"error":"red","detalle":"No hay conexión con Órbita."}"""
     }
 
-    /** datosJson es un objeto JSON ya armado con JsonUtil. */
-    fun llamar(accion: String, datosJson: String = "{}"): Respuesta {
-        val cuerpo = "{\"llave\":\"${JsonUtil.escapar(llave)}\",\"accion\":\"$accion\",\"pedido\":\"${UUID.randomUUID()}\",\"datos\":$datosJson}"
+    /** datosJson es un objeto JSON ya armado con JsonUtil. conAvisos: el resumen trae también los avisos pendientes, en el mismo viaje. */
+    fun llamar(accion: String, datosJson: String = "{}", conAvisos: Boolean = false): Respuesta {
+        val cuerpo = "{\"llave\":\"${JsonUtil.escapar(llave)}\",\"accion\":\"$accion\",\"pedido\":\"${UUID.randomUUID()}\"${if (conAvisos) ",\"avisos\":true" else ""},\"datos\":$datosJson}"
         val texto = try {
             pedir(cuerpo)
         } catch (e: IOException) {

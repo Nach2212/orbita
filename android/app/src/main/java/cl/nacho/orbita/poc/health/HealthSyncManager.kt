@@ -237,6 +237,6 @@ object HealthSyncManager {
             "ok" to ok,
             "error" to error
         )
-        store.agregarLinea(store.archivoWorkerLog, linea)
+        store.anotarRevision(linea)
     }
 }

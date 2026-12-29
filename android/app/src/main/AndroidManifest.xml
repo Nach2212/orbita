@@ -3,7 +3,7 @@
 
     <!-- Sin permiso INTERNET: solo la variante "completa" lo agrega en su propio manifiesto -->
 
-    <!-- Health Connect (Prueba 1) -->
+    <!-- Health Connect -->
     <uses-permission android:name="android.permission.health.READ_EXERCISE" />
     <uses-permission android:name="android.permission.health.READ_DISTANCE" />
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
@@ -55,7 +55,7 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- Escucha de notificaciones de Mercado Pago y Banco BICE (Prueba 2) -->
+        <!-- Escucha de notificaciones de Mercado Pago y Banco BICE -->
         <service
             android:name=".notificaciones.BancoNotificationListenerService"
             android:exported="true"
@@ -74,17 +74,6 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
-
-        <!-- Exportación segura de archivos locales de prueba -->
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths" />
-        </provider>
 
     </application>
 </manifest>

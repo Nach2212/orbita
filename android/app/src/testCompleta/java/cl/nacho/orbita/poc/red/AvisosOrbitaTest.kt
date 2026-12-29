@@ -1,6 +1,7 @@
 package cl.nacho.orbita.poc.red
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -78,5 +79,21 @@ class AvisosOrbitaTest {
         assertEquals("", AvisosOrbita.enlaceSeguro("https://docs.google.com.malo.cl/x"))
         assertEquals("", AvisosOrbita.enlaceSeguro("javascript:alert(1)"))
         assertEquals("", AvisosOrbita.enlaceSeguro(""))
+    }
+
+    @Test
+    fun losAvisosVienenConElResumenSoloSiElCerebroLosManda() {
+        val nuevo = """{"ok":true,"porRevisar":0,"avisos":[{"id":"a1","titulo":"Hola","texto":"x"}],"km":6.53}"""
+        val antes = """{"ok":true,"porRevisar":0}"""
+        assertTrue(AvisosOrbita.vienenEn(nuevo))
+        assertTrue(AvisosOrbita.vienenEn("""{"ok":true,"avisos":[]}"""))
+        assertFalse(AvisosOrbita.vienenEn(antes))                 // cerebro 17: se piden aparte, como hoy
+        assertFalse(AvisosOrbita.vienenEn("no es json"))
+        assertEquals("a1", AvisosOrbita.leer(nuevo).single().id)
+        val guardado = org.json.JSONObject(AvisosOrbita.sinAvisos(nuevo))
+        assertFalse(guardado.has("avisos"))
+        assertEquals(6.53, guardado.getDouble("km"), 0.0)
+        assertEquals(0, guardado.getInt("porRevisar"))
+        assertEquals(antes, AvisosOrbita.sinAvisos(antes))
     }
 }

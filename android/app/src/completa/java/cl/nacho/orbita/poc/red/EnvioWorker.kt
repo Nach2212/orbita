@@ -43,7 +43,7 @@ class EnvioWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
             withContext(Dispatchers.IO) {
                 val con = Conexion(context)
                 val cliente = con.cliente() ?: return@withContext true
-                val falla = enviarTodo(context, con, cliente)
+                var falla = enviarPendientes(context, con, cliente)
                 // el sueño no frena lo demás, pero si falla queda escrito por qué (Ajustes y la vista Ejercicio lo muestran)
                 if (falla == null) try { Sueno.enviar(context, con, cliente) } catch (e: SecurityException) {
                     EstadoSalud.suenoMal(context, "Health Connect no dejó leer el sueño en segundo plano. En Health Connect, Permisos de apps, esta app: activa Leer datos en segundo plano.")
@@ -52,14 +52,13 @@ class EnvioWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                 } catch (e: Exception) {
                     EstadoSalud.suenoMal(context, "No pude leer el sueño: ${e.javaClass.simpleName}: ${e.message}")
                 }
-                // avisos del cerebro (antes ntfy): si el cerebro aún no los conoce, no pasa nada a la vista
-                if (falla == null) try { AvisosOrbita.ronda(context, cliente) } catch (e: CancellationException) { throw e } catch (e: Exception) { /* se reintenta en la próxima ronda */ }
+                if (falla == null) falla = traerResumenYAvisos(context, con, cliente)
                 con.error = falla?.mensaje ?: ""
                 if (falla == null) con.ultimoEnvio = System.currentTimeMillis()
                 falla == null || !falla.seguir || falla.codigo == "sin_acceso"
             }
 
-        private fun enviarTodo(context: Context, con: Conexion, cliente: Cliente): Cliente.Respuesta.Mal? {
+        private fun enviarPendientes(context: Context, con: Conexion, cliente: Cliente): Cliente.Respuesta.Mal? {
             val store = ArchivoLocalStore(context)
             val ya = con.yaEnviados()
             fun pendientes(lineas: List<String>) = lineas.mapNotNull { l -> JsonUtil.leerCampoString(l, "huella")?.let { it to l } }.filter { it.first !in ya }
@@ -88,15 +87,21 @@ class EnvioWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                 if (r is Cliente.Respuesta.Mal) return r
                 con.ultimoLatido = System.currentTimeMillis()
             }
-            return when (val r = cliente.llamar("resumen")) {
-                is Cliente.Respuesta.Mal -> r
-                is Cliente.Respuesta.Bien -> {
-                    con.resumen = r.json
-                    if (JsonUtil.leerCampoNumero(r.json, "porRevisar") == 0.0) { Avisos.quitarBanco(context); AccionBanco.quitarTodas(context) }
-                    Widgets.pintar(context)
-                    null
-                }
-            }
+            return null
+        }
+
+        /** Un solo viaje: el resumen de los widgets y los avisos pendientes. Va al final, así ya cuenta lo recién enviado. */
+        private fun traerResumenYAvisos(context: Context, con: Conexion, cliente: Cliente): Cliente.Respuesta.Mal? {
+            // si un aviso falla no frena el resumen: se reintenta en la próxima ronda
+            fun sinFrenar(fn: () -> Unit) = try { fn() } catch (e: CancellationException) { throw e } catch (e: Exception) { }
+            sinFrenar { AvisosOrbita.ponerseAlDia(context, cliente) }
+            val r = cliente.llamar("resumen", conAvisos = AvisosOrbita.sePuedenMostrar(context))
+            if (r !is Cliente.Respuesta.Bien) return r as Cliente.Respuesta.Mal
+            con.resumen = AvisosOrbita.sinAvisos(r.json)
+            if (JsonUtil.leerCampoNumero(con.resumen, "porRevisar") == 0.0) { Avisos.quitarBanco(context); AccionBanco.quitarTodas(context) }
+            Widgets.pintar(context)
+            sinFrenar { if (AvisosOrbita.vienenEn(r.json)) AvisosOrbita.entregar(context, cliente, r.json) else AvisosOrbita.ronda(context, cliente) }
+            return null
         }
 
         private fun esReciente(linea: String): Boolean = runCatching {

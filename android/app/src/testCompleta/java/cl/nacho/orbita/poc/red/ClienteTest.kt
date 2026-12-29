@@ -47,6 +47,16 @@ class ClienteTest {
     }
 
     @Test
+    fun elResumenPuedeTraerLosAvisosEnElMismoViaje() = conServidor("""{"ok":true}""") { url, recibido ->
+        Cliente(url, "k").llamar("resumen", conAvisos = true)
+        val o = org.json.JSONObject(recibido())
+        assertTrue(o.getBoolean("avisos"))
+        assertEquals("resumen", o.getString("accion"))
+        Cliente(url, "k").llamar("resumen")
+        assertFalse(org.json.JSONObject(recibido()).has("avisos"))
+    }
+
+    @Test
     fun widgetsDeAireYPlazos() {
         assertEquals("Aire bien", Aire.leer(769, 60_000).texto)
         assertEquals("Ventila", Aire.leer(1200, 60_000).texto)

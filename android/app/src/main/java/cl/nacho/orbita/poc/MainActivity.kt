@@ -12,7 +12,6 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.FileProvider
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.lifecycleScope
@@ -125,7 +124,6 @@ class MainActivity : AppCompatActivity() {
 
         seccion("Archivos")
         texto(store.carpetaBase.absolutePath, 13f)
-        accion("Exportar resumen") { exportarResumen() }
 
         mostrar()
     }
@@ -216,7 +214,7 @@ class MainActivity : AppCompatActivity() {
     private fun pintarEntrenos(stats: ArchivoLocalStore.Estadisticas, ultimos: List<String>) {
         filaEntrenos.poner("${stats.totalEntrenosSamsung}")
         filaOtrosOrigenes.poner("${stats.totalEntrenosDescartados}")
-        filaRevisiones.poner("${stats.totalWorkerEjecuciones}")
+        filaRevisiones.poner("${stats.revisiones}")
         filaUltimaSync.poner(fechaCorta(store.ultimaSyncHc()))
         txtErrorSync.mostrarSi(store.ultimoErrorHc())
         txtEntrenos.text = if (ultimos.isEmpty()) {
@@ -267,20 +265,6 @@ class MainActivity : AppCompatActivity() {
                 val texto = JsonUtil.leerCampoString(linea, "texto")?.take(50) ?: ""
                 "$cuenta: $texto"
             }
-        }
-    }
-
-    private fun exportarResumen() {
-        lifecycleScope.launch {
-            val resumen = withContext(Dispatchers.IO) { store.generarResumenTexto() }
-            val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", resumen)
-            val share = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_SUBJECT, "Órbita PoC · Resumen Fase 0")
-                putExtra(Intent.EXTRA_STREAM, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            startActivity(Intent.createChooser(share, "Exportar resumen"))
         }
     }
 

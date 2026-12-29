@@ -24,7 +24,6 @@ class ArchivoLocalStore(private val context: Context) {
     val archivoDescartados: File get() = File(carpetaBase, "entrenos_descartados.jsonl")
     val archivoWorkerLog: File get() = File(carpetaBase, "worker_log.jsonl")
     val archivoNotificaciones: File get() = File(carpetaBase, "notificaciones_banco.jsonl")
-    val archivoResumen: File get() = File(carpetaBase, "resumen_prueba.txt")
 
     @Synchronized
     fun guardarSiNoExistePorHuella(archivo: File, huella: String, lineaJson: String): Boolean {
@@ -37,6 +36,21 @@ class ArchivoLocalStore(private val context: Context) {
     fun agregarLinea(archivo: File, lineaJson: String) {
         archivo.appendText(lineaJson + "\n", Charsets.UTF_8)
     }
+
+    /**
+     * Anota cada revisión de Health Connect y la cuenta aparte. El detalle sirve para ver qué pasó estos días:
+     * al pasar de 200 KB (más de una semana) quedan las últimas quinientas líneas.
+     */
+    @Synchronized
+    fun anotarRevision(lineaJson: String) {
+        val antes = revisiones()
+        agregarLinea(archivoWorkerLog, lineaJson)
+        prefs.edit().putInt("revisiones", antes + 1).apply()
+        if (archivoWorkerLog.length() > 200_000) archivoWorkerLog.writeText(ultimas(leerLineas(archivoWorkerLog), 500), Charsets.UTF_8)
+    }
+
+    /** Las de antes de llevar la cuenta aparte están en el archivo. */
+    fun revisiones(): Int = prefs.getInt("revisiones", -1).takeIf { it >= 0 } ?: leerLineas(archivoWorkerLog).size
 
     private fun huellaExiste(archivo: File, huella: String): Boolean {
         if (!archivo.exists()) return false
@@ -79,7 +93,7 @@ class ArchivoLocalStore(private val context: Context) {
     data class Estadisticas(
         val totalEntrenosSamsung: Int,
         val totalEntrenosDescartados: Int,
-        val totalWorkerEjecuciones: Int,
+        val revisiones: Int,
         val totalMp: Int,
         val mpConMonto: Int,
         val totalBice: Int,
@@ -90,7 +104,6 @@ class ArchivoLocalStore(private val context: Context) {
     fun estadisticas(): Estadisticas {
         val entrenos = leerLineas(archivoEntrenos)
         val descartados = leerLineas(archivoDescartados)
-        val worker = leerLineas(archivoWorkerLog)
         val notifs = leerLineas(archivoNotificaciones)
 
         var mp = 0
@@ -113,7 +126,7 @@ class ArchivoLocalStore(private val context: Context) {
         return Estadisticas(
             totalEntrenosSamsung = entrenos.size,
             totalEntrenosDescartados = descartados.size,
-            totalWorkerEjecuciones = worker.size,
+            revisiones = revisiones(),
             totalMp = mp,
             mpConMonto = mpMonto,
             totalBice = bice,
@@ -122,35 +135,7 @@ class ArchivoLocalStore(private val context: Context) {
         )
     }
 
-    fun generarResumenTexto(): File {
-        val s = estadisticas()
-        val pctMp = if (s.totalMp > 0) (s.mpConMonto * 100 / s.totalMp) else 0
-        val pctBice = if (s.totalBice > 0) (s.biceConMonto * 100 / s.totalBice) else 0
-
-        val sb = StringBuilder()
-        sb.appendLine("=== ÓRBITA PoC · FASE 0 · RESUMEN DE PRUEBAS ===")
-        sb.appendLine("Generado (America/Santiago): ${TiempoChile.ahoraIso()}")
-        sb.appendLine("Carpeta local: ${carpetaBase.absolutePath}")
-        sb.appendLine()
-        sb.appendLine("--- PRUEBA 1: HEALTH CONNECT (SAMSUNG HEALTH) ---")
-        sb.appendLine("Entrenos Samsung Health guardados: ${s.totalEntrenosSamsung}")
-        sb.appendLine("Entrenos descartados (Strava/otros): ${s.totalEntrenosDescartados}")
-        sb.appendLine("Ejecuciones del worker: ${s.totalWorkerEjecuciones}")
-        sb.appendLine("Última sync: ${ultimaSyncHc()} ${if (ultimoErrorHc().isNotBlank()) "(Error: ${ultimoErrorHc()})" else ""}")
-        sb.appendLine()
-        sb.appendLine("--- PRUEBA 2: NOTIFICACIONES (MERCADO PAGO Y BICE) ---")
-        sb.appendLine("Mercado Pago: ${s.mpConMonto}/${s.totalMp} con monto ($pctMp%) — Criterio >= 95%")
-        sb.appendLine("Banco BICE: ${s.biceConMonto}/${s.totalBice} con monto ($pctBice%)")
-        sb.appendLine("OTPs / claves descartadas (no guardadas): ${s.otpsDescartados}")
-        sb.appendLine("Última notificación bancaria: ${ultimaNotifBanco()}")
-        sb.appendLine()
-        sb.appendLine("--- ÚLTIMOS 10 ENTRENOS SAMSUNG HEALTH ---")
-        leerLineas(archivoEntrenos).takeLast(10).forEach { sb.appendLine(it) }
-        sb.appendLine()
-        sb.appendLine("--- ÚLTIMAS 15 NOTIFICACIONES BANCARIAS ---")
-        leerLineas(archivoNotificaciones).takeLast(15).forEach { sb.appendLine(it) }
-
-        archivoResumen.writeText(sb.toString(), Charsets.UTF_8)
-        return archivoResumen
+    companion object {
+        fun ultimas(lineas: List<String>, n: Int): String = lineas.takeLast(n).joinToString("\n", postfix = "\n")
     }
 }
