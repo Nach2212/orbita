@@ -15,6 +15,7 @@ import javax.crypto.spec.GCMParameterSpec
 class Conexion(context: Context) {
 
     private val prefs = context.getSharedPreferences("orbita_red", Context.MODE_PRIVATE)
+    private val cola = context.getSharedPreferences("orbita_cola", Context.MODE_PRIVATE)
     private val enviados = File(context.filesDir, "enviados.txt")
 
     fun cliente(): Cliente? {
@@ -47,6 +48,10 @@ class Conexion(context: Context) {
 
     fun yaEnviados(): Set<String> = if (enviados.exists()) enviados.readLines().toSet() else emptySet()
     fun marcarEnviado(huella: String) = enviados.appendText(huella.replace('\n', ' ') + "\n")
+
+    /** Cuántas veces seguidas falló cada envío que sigue pendiente. */
+    fun fallas(): Map<String, Int> = cola.all.mapNotNull { (k, v) -> (v as? Int)?.let { k to it } }.toMap()
+    fun anotarFallas(huella: String, n: Int) = cola.edit().apply { if (n > 0) putInt(huella, n) else remove(huella) }.apply()
 
     private fun clave(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

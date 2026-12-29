@@ -124,6 +124,7 @@ class MainActivity : AppCompatActivity() {
 
         seccion("Archivos")
         texto(store.carpetaBase.absolutePath, 13f)
+        texto("Los avisos del banco van aparte, en la carpeta privada de la app.", 13f)
 
         mostrar()
     }

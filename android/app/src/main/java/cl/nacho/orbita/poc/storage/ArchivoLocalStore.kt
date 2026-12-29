@@ -4,10 +4,11 @@ import android.content.Context
 import cl.nacho.orbita.poc.util.JsonUtil
 import cl.nacho.orbita.poc.util.TiempoChile
 import java.io.File
+import java.io.FileOutputStream
 
 /**
  * Almacenamiento 100% local en archivos JSONL dentro del almacenamiento de la app.
- * No envía nada por red.
+ * No envía nada por red. Los avisos del banco van en la carpeta privada, que no se ve por cable ni desde otras apps.
  */
 class ArchivoLocalStore(private val context: Context) {
 
@@ -23,17 +24,22 @@ class ArchivoLocalStore(private val context: Context) {
     val archivoEntrenos: File get() = File(carpetaBase, "entrenos_hc.jsonl")
     val archivoDescartados: File get() = File(carpetaBase, "entrenos_descartados.jsonl")
     val archivoWorkerLog: File get() = File(carpetaBase, "worker_log.jsonl")
-    val archivoNotificaciones: File get() = File(carpetaBase, "notificaciones_banco.jsonl")
+    val archivoNotificaciones: File get() = File(context.noBackupFilesDir, AVISOS).also(::traerAvisos)
 
-    @Synchronized
-    fun guardarSiNoExistePorHuella(archivo: File, huella: String, lineaJson: String): Boolean {
-        if (huellaExiste(archivo, huella)) return false
-        archivo.appendText(lineaJson + "\n", Charsets.UTF_8)
-        return true
+    /** Hasta la 4.1 los avisos del banco estaban en la carpeta visible. Se pasan una vez; si no resulta, se prueba de nuevo la próxima. */
+    private fun traerAvisos(nuevo: File) = synchronized(CANDADO) {
+        if (avisosTraidos) return@synchronized
+        avisosTraidos = listOf(carpetaBase, File(context.filesDir, "orbita_fase0"))
+            .map { runCatching { mudar(File(it, AVISOS), nuevo) }.getOrDefault(false) }.all { it }
     }
 
-    @Synchronized
-    fun agregarLinea(archivo: File, lineaJson: String) {
+    fun guardarSiNoExistePorHuella(archivo: File, huella: String, lineaJson: String): Boolean = synchronized(CANDADO) {
+        if (huellaExiste(archivo, huella)) return@synchronized false
+        archivo.appendText(lineaJson + "\n", Charsets.UTF_8)
+        true
+    }
+
+    fun agregarLinea(archivo: File, lineaJson: String) = synchronized(CANDADO) {
         archivo.appendText(lineaJson + "\n", Charsets.UTF_8)
     }
 
@@ -41,8 +47,7 @@ class ArchivoLocalStore(private val context: Context) {
      * Anota cada revisión de Health Connect y la cuenta aparte. El detalle sirve para ver qué pasó estos días:
      * al pasar de 200 KB (más de una semana) quedan las últimas quinientas líneas.
      */
-    @Synchronized
-    fun anotarRevision(lineaJson: String) {
+    fun anotarRevision(lineaJson: String) = synchronized(CANDADO) {
         val antes = revisiones()
         agregarLinea(archivoWorkerLog, lineaJson)
         prefs.edit().putInt("revisiones", antes + 1).apply()
@@ -60,11 +65,7 @@ class ArchivoLocalStore(private val context: Context) {
         }
     }
 
-    @Synchronized
-    fun leerLineas(archivo: File): List<String> {
-        if (!archivo.exists()) return emptyList()
-        return archivo.readLines(Charsets.UTF_8).filter { it.isNotBlank() }
-    }
+    fun leerLineas(archivo: File): List<String> = synchronized(CANDADO) { lineasDe(archivo) }
 
     fun incrementarOtpsDescartados() {
         val actual = prefs.getInt("otps_descartados", 0)
@@ -136,6 +137,28 @@ class ArchivoLocalStore(private val context: Context) {
     }
 
     companion object {
+        private const val AVISOS = "notificaciones_banco.jsonl"
+        /** Uno para toda la app: el que escucha al banco y el que envía usan cada uno su propio ArchivoLocalStore. */
+        private val CANDADO = Any()
+        private var avisosTraidos = false
+
+        private fun lineasDe(archivo: File) = if (archivo.exists()) archivo.readLines(Charsets.UTF_8).filter { it.isNotBlank() } else emptyList()
+
+        /**
+         * Pasa las líneas de un archivo a otro sin repetir (por huella) y sin perder: el viejo se borra recién cuando
+         * el nuevo está completo en el disco. Si se corta a la mitad, se puede volver a correr. Devuelve si ya no queda nada que pasar.
+         */
+        fun mudar(viejo: File, nuevo: File): Boolean {
+            if (!viejo.exists()) return true
+            val antes = lineasDe(viejo)
+            val juntas = (antes + lineasDe(nuevo)).distinctBy { JsonUtil.leerCampoString(it, "huella") ?: it }
+            nuevo.parentFile?.mkdirs()
+            val borrador = File(nuevo.parentFile, nuevo.name + ".tmp")
+            FileOutputStream(borrador).use { it.write(juntas.joinToString("") { l -> l + "\n" }.toByteArray(Charsets.UTF_8)); it.fd.sync() }
+            if (lineasDe(borrador) != juntas || !borrador.renameTo(nuevo)) return false
+            return viejo.delete()
+        }
+
         fun ultimas(lineas: List<String>, n: Int): String = lineas.takeLast(n).joinToString("\n", postfix = "\n")
     }
 }
