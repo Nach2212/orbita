@@ -4,12 +4,13 @@ name: App Android (Órbita)
 # no como versión pública. No toca main. Firma oficial con los secretos FIRMA_KEYSTORE_B64 y FIRMA_CLAVE; sin ellos, la de prueba.
 on:
   push:
-    branches: [app-oficial, app-orden]
+    branches: [app-oficial]
     paths: ["android/**", "index.html", "css/**", "js/**", "icons/**", "manifest.webmanifest", ".github/workflows/android.yml"]
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: android-${{ github.ref }}
@@ -19,6 +20,8 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      nombre: ${{ steps.nombre.outputs.nombre }}
     steps:
       - uses: actions/checkout@v4
 
@@ -72,11 +75,13 @@ jobs:
           EOF
 
       - name: Nombre del APK
+        id: nombre
         run: |
           APK=$(ls android/app/build/outputs/apk/completa/release/*.apk | head -1)
-          NOMBRE="Orbita-4.1-$(TZ=America/Santiago date +%Y-%m-%d)-${GITHUB_RUN_NUMBER}-${FIRMA}.apk"
+          NOMBRE="Orbita-4.1.1-$(TZ=America/Santiago date +%Y-%m-%d)-${GITHUB_RUN_NUMBER}-${FIRMA}.apk"
           mkdir -p salida && cp "$APK" "salida/$NOMBRE"
           echo "NOMBRE=$NOMBRE" >> "$GITHUB_ENV"
+          echo "nombre=$NOMBRE" >> "$GITHUB_OUTPUT"
           echo "::notice::APK listo: $NOMBRE ($(sha256sum "salida/$NOMBRE" | cut -c1-16))"
 
       - uses: actions/upload-artifact@v4
@@ -84,3 +89,44 @@ jobs:
           name: ${{ env.NOMBRE }}
           path: salida/${{ env.NOMBRE }}
           retention-days: 14
+
+  # Instala la versión que hoy tiene el celular (4.1) en un Android de mentira, le pone la nueva encima y mira que no se pierda nada.
+  encima:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PAQUETE: cl.nacho.orbita.app
+      RUN_ANTERIOR: "51976214456"
+      IMAGEN: "system-images;android-34;google_apis;x86_64"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.apk.outputs.nombre }}
+          path: nueva
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ env.RUN_ANTERIOR }}
+          github-token: ${{ github.token }}
+          path: anterior
+
+      - name: Firma, paquete y versión
+        run: bash android/pruebas/comparar.sh "$(ls anterior/*/*.apk anterior/*.apk 2>/dev/null | head -1)" "$(ls nueva/*.apk | head -1)"
+
+      - name: Android de mentira
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$SDK/sdkmanager" --licenses > /dev/null || true
+          "$SDK/sdkmanager" "emulator" "platform-tools" "$IMAGEN" > /dev/null
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$SDK/avdmanager" create avd -n prueba -k "$IMAGEN" -d pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd prueba -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > "$RUNNER_TEMP/emu.log" 2>&1 &
+          timeout 420 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+
+      - name: Poner la nueva encima de la 4.1
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          bash android/pruebas/encima.sh "$(ls anterior/*/*.apk anterior/*.apk 2>/dev/null | head -1)" "$(ls nueva/*.apk | head -1)"
