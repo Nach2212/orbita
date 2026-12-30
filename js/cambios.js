@@ -107,6 +107,16 @@
       listo: (d, x) => { const e = buscar((d.deporte || {}).ultimos, 'huella', x.datos.huella); return !e || !e.falta; } },
   };
 
+  // Mantención: "Listo" parte de cero; "Ajustar" corrige lo que lleva y cada cuánto toca.
+  const cuidado = (d, id) => ((d.deporte || {}).equipo || []).reduce((r, e) => r || buscar(e.cuidados, 'id', id), null);
+  const volver = (d, x) => { const c = cuidado(d, x.datos.id); if (c && x.antes) Object.assign(c, copia(x.antes)); };
+  TIPOS.equipo_hecho = { alTiro: true, pieza: (d, x) => cuidado(d, x.datos.id), poner: (d, x) => { const c = cuidado(d, x.datos.id); if (c) Object.assign(c, { lleva: 0, toca: false, aplazado: null, hecho: x.creado }); }, sacar: volver,
+    listo: (d, x) => { const c = cuidado(d, x.datos.id); return !c || c.hecho > ((x.antes || {}).hecho || 0); } };
+  TIPOS.equipo_aplazar = { alTiro: true, pieza: (d, x) => cuidado(d, x.datos.id), poner: (d, x) => { const c = cuidado(d, x.datos.id); if (c) c.aplazado = x.creado + (c.dias || 7) * 864e5; }, sacar: volver, listo: (d, x) => { const c = cuidado(d, x.datos.id); return !c || !!c.aplazado || !c.toca; } };
+  TIPOS.equipo_ajustar = { alTiro: true, pieza: (d, x) => cuidado(d, x.datos.id), sacar: volver,
+    poner: (d, x) => { const c = cuidado(d, x.datos.id), y = x.datos; if (!c) return; if (y.lleva != null) c.lleva = Number(y.lleva); c.cada = Number(y.cada); c.aplazado = null; c.toca = c.lleva != null && c.lleva >= c.cada; },
+    listo: (d, x) => { const c = cuidado(d, x.datos.id), y = x.datos; return !c || (c.cada === Number(y.cada) && (y.lleva == null || c.lleva !== (x.antes || {}).lleva)); } };
+
   function crearLista() {
     let xs = [], n = 0;
     const clave = (accion, y) => [/^mov_(con|des)/.test(accion) ? 'mov' : accion.split('_')[0], y.huella || y.id || y.cambio || y.nombre || (y.organismo ? y.organismo + '|' + y.linea : '')].join(':');

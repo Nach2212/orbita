@@ -370,7 +370,6 @@ small { display: block; font-size: 14px; color: var(--fg-2); }
 .deportes .nom { font-weight: 600; } .deportes .nom::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--d); margin-right: 8px; } .deportes small { font-weight: 400; font-size: 13px; }
 .cols { display: flex; align-items: flex-end; gap: 6px; height: 38px; } .cols i { flex: 1; border-radius: 4px; background: var(--d); opacity: 0.4; } .cols .act { opacity: 1; }
 .deportes li > b { text-align: right; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; } .deportes li > b i { font-style: normal; font-size: 13px; font-weight: 400; color: var(--fg-2); margin-left: 3px; }
-.camino .medidor i { background: var(--d); }
 /* pestañas con cuántos hay: proyectos y fondos */
 .pestanas { display: flex; gap: 4px; padding: 4px; margin: 4px 0 8px; background: var(--sup); border-radius: 12px; }
 .pestanas button { flex: 1 1 auto; min-height: 44px; padding: 6px 8px; border: 0; border-radius: 9px; background: none; color: var(--fg-2); font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; }
@@ -385,7 +384,6 @@ small { display: block; font-size: 14px; color: var(--fg-2); }
 .btn.ancho { width: 100%; margin-top: 10px; }
 .lista-switch { max-height: 430px; overflow: auto; } .lista-switch h3 { margin: 14px 0 0; font-size: 14px; font-weight: 500; color: var(--fg-3); } .lista-switch li { align-items: center; padding: 7px 0; }
 .switch { flex: none; width: 46px; height: 28px; border: 0; border-radius: 14px; background: var(--sup-2); position: relative; cursor: pointer; } .switch::after { content: ''; position: absolute; left: 4px; top: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--fg-2); } .switch[aria-checked='true'] { background: var(--cian); } .switch[aria-checked='true']::after { left: 22px; background: var(--bg); }
-.sec.p-lila .camino .medidor:not(.alta) i:not(.exceso) { background: var(--d); }
 .dia-e.d { fill: var(--d); } .leyenda i[class*='d-'] { background: var(--d); }
 
 /* ---------- 4.1: Salud, la segunda pestaña de Ejercicio ---------- */
@@ -401,3 +399,15 @@ small { display: block; font-size: 14px; color: var(--fg-2); }
 .ficha .abrir { margin-left: auto; font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--cian); } .ficha .abrir::before { content: 'Abrir'; } .ficha [open] .abrir::before { content: 'Cerrar'; }
 .ficha dl { margin: 14px 0 4px; } .ficha dt { padding-top: 10px; border-top: 1px solid var(--linea); color: var(--fg-2); font-size: 14px; } .ficha dd { margin: 2px 0 10px; white-space: pre-line; overflow-wrap: anywhere; } .ficha .nada { color: var(--fg-3); }
 .campo textarea { width: 100%; min-height: 64px; padding: 8px 10px; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--linea); border-radius: var(--radio-s); resize: vertical; }
+
+/* ---------- 4.3: mantención de equipo ---------- */
+.equipo { list-style: none; margin: 0; padding: 0; } .equipo li { padding: 6px 0 14px; border-top: 1px solid var(--linea); } .equipo li:first-child { border-top: 0; padding-top: 0; }
+.equipo-fila { display: grid; grid-template-columns: 1fr auto; align-items: baseline; width: 100%; min-height: 48px; padding: 8px 0 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.equipo .medidor, .equipo small { grid-column: 1 / -1; } .equipo small { font-size: 14px; color: var(--fg-2); }
+.equipo .nom, .cuidados .nom { font-weight: 600; } .equipo .nom::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--d); margin-right: 8px; }
+.van { font-size: 15px; color: var(--fg-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sec.p-lila .equipo .medidor:not(.alta) i, .cuidados .medidor:not(.alta) i { background: var(--d); }
+.toca { display: block; min-height: 40px; margin-top: 10px; padding: 7px 16px; border: 1px solid var(--warn); border-radius: 999px; background: none; color: var(--warn); font-size: 15px; font-weight: 500; text-align: left; cursor: pointer; }
+.cuidados { max-height: 62vh; overflow: auto; margin-top: 12px; } .cuidados details { border-top: 1px solid var(--linea); padding: 4px 0; }
+.cuidados summary { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; align-items: baseline; list-style: none; cursor: pointer; padding: 10px 0 2px; } .cuidados summary::-webkit-details-marker { display: none; } .cuidados .medidor { grid-column: 1 / -1; height: 8px; }
+.cuidados .van.lv-warn { color: var(--warn); } .cuidados p { margin: 4px 0 0; } .cuidados .botones { margin: 12px 0; } .cuidados .btn { padding-left: 10px; padding-right: 10px; } .cuidados .listo { flex-basis: 100%; } .equipo .espera { display: block; margin-top: 8px; }

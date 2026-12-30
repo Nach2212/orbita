@@ -29,6 +29,9 @@
       { huella: 'm3', fecha: T0 - DIA, cuenta: 'bice', tipo: '', monto: null, comercio: '', texto: 'Tienes una novedad en tu tarjeta', categoria: '', estado: 'sin_clasificar' }],
     cobros: [{ id: 'c1', fecha: T0 - 41 * DIA, quien: 'Productora Norte', descripcion: 'Mapping fachada', monto: 180000, proyecto: 'Proyecto E' }, { id: 'c2', fecha: T0 - 6 * DIA, quien: '', descripcion: 'Taller VR', monto: 60000, proyecto: '' }],
     entrenos: [{ huella: 'e1', fecha: T0 - 2 * 3600e3, tipo: 'Running', grupo: 'trote', km: 6.2, min: 33, falta: true }, { fecha: T0 - 2 * DIA, tipo: 'Calistenia', grupo: 'fuerza', km: 0, min: 42, rpe: 6, dolor: 0, zona: '' }, { fecha: T0 - 5 * DIA, tipo: 'Running', grupo: 'trote', km: 13.6, min: 74, rpe: 5, dolor: 2, zona: 'Fascitis plantar / Pie' }],
+    equipo: [{ equipo: 'Bici', deporte: 'bici', km: 203.4, cuidados: [{ id: 'bici_aceite', cuidado: 'Aceitar la cadena', cada: 200, unidad: 'km', lleva: 203.4, hecho: T0 - 23 * DIA, toca: true, dias: 3, como: 'Limpia la cadena con un paño, ponle lubricante de bici (no WD-40) y seca lo que sobre. Si se mojó, hazlo antes.' },
+        { id: 'bici_ruedas', cuidado: 'Aire de las ruedas', cada: 7, unidad: 'días', lleva: 3, hecho: T0 - 3 * DIA, toca: false, dias: 3, como: 'Ínflalas dentro del rango que dice el costado de la rueda y mira que no tengan cortes ni vidrios.' }] },
+      { equipo: 'Zapatillas', deporte: 'trote', km: 540, cuidados: [{ id: 'zapatillas_cambio', cuidado: 'Cambiarlas', cada: 500, unidad: 'km', lleva: 512, hecho: null, toca: true, dias: 30, boton: 'Ya las cambié', como: 'Suelen durar entre 500 y 800 km. Si la suela sigue buena, puedes seguir con ellas.' }] }],
     estados: {}, debes: 15000, cambios: [], pasos: {}, fondos: {}, saldos: {},
   };
   function actuar(accion, d) {
@@ -45,6 +48,7 @@
     if (accion === 'fondo_estado') { S.fondos[d.organismo] = d.estado; que = d.organismo; }
     if (accion === 'cuentas_saldo') { Object.assign(S.saldos, d.saldos); que = Object.keys(d.saldos).join(', '); }
     if (accion === 'entreno_completar') { if (!d.rpe) return falla('El esfuerzo va de 1 a 10.'); if (d.dolor === '') return falla('El dolor va de 0 a 10.'); const e = S.entrenos.find((x) => x.huella === d.huella); Object.assign(e, { rpe: Number(d.rpe), dolor: Number(d.dolor), zona: d.zona, grupo: d.grupo, falta: false }); que = e.tipo; }
+    if (/^equipo_/.test(accion)) { const c = S.equipo.flatMap((e) => e.cuidados).find((x) => x.id === d.id); if (accion === 'equipo_hecho') { c.lleva = 0; c.hecho = Date.now(); } else if (accion === 'equipo_ajustar') { if (d.lleva != null) c.lleva = Number(d.lleva); c.cada = Number(d.cada); } c.aplazado = accion === 'equipo_aplazar' ? Date.now() + c.dias * DIA : null; c.toca = c.lleva != null && c.lleva >= c.cada; que = c.cuidado; }
     const id = 'x' + Date.now(); S.cambios.unshift({ id, fecha: Date.now(), quien: 'orbita', accion: accion.replace('_', ' '), detalle: que, deshecho: false, sePuede: true, copia });
     return { ok: true, cambio: id };
   }
@@ -102,7 +106,7 @@
             { texto: 'Enviar anexos del fondo regional', motivo: 'Cierra en 2 días y falta la carta de apoyo.' },
             { texto: 'Trotar 5 km suave', motivo: 'Es el entreno del calendario y no tienes dolor.' },
             { texto: 'Grabar el video demo del Proyecto B', motivo: 'Es su siguiente paso y vence en 6 días.' }] },
-          deporte: { ok: true, meta: 'Carrera de prueba', ultimo: S.entrenos.find((x) => !x.falta), ultimos: S.entrenos, zonas: ['Ninguna', 'Fascitis plantar / Pie', 'Fatiga muscular normal de entreno'], semanas: [6.2, 19.8, 24, 11, 15.5, 9, 18, 12].map((k, i) => ({ desde: lunes - i * 7 * DIA, km: k })) },
+          deporte: { ok: true, meta: 'Carrera de prueba', ultimo: S.entrenos.find((x) => !x.falta), ultimos: S.entrenos, equipo: S.equipo, zonas: ['Ninguna', 'Fascitis plantar / Pie', 'Fatiga muscular normal de entreno'], semanas: [6.2, 19.8, 24, 11, 15.5, 9, 18, 12].map((k, i) => ({ desde: lunes - i * 7 * DIA, km: k })) },
           movimientos: { ok: true, total: S.movs.length, debes: S.debes, categorias: ['Comida', 'Supermercado', 'Transporte', 'Ocio', 'Otros'], pendientes: S.movs },
           cobros: { ok: true, usado: true, total: S.cobros.reduce((a, c) => a + c.monto, 0), pendientes: S.cobros },
           salud: [{ fuente: 'calendario', ultima: Date.now() - 9e5, color: 'verde', detalle: '' }, { fuente: 'celular', ultima: Date.now() - 5 * 3600e3, color: 'amarillo', detalle: '' }, { fuente: 'avisos del banco', ultima: null, color: 'rojo', detalle: 'Falta activar "Leer notificaciones" en el celular' }],

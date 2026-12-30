@@ -29,6 +29,6 @@ test('plazos por mes: el más cercano abierto, los demás plegados y nada se pie
   sano(s); a.ok(!s.includes('<b>x')); a.match(s, /Enero<span>6<\/span>/); a.match(s, /Más de enero <span>1</); a.equal((s.match(/<details/g) || []).length, 4); a.equal((s.match(/<li>/g) || []).length, 9);   // enero de otro año va aparte
   sano(G.porMes([en(3)], t)); a.ok(!/<details/.test(G.porMes([en(3)], t)));
 });
-test('por deporte y camino al sprint: sin datos o con mucho, no se rompen', () => {
-  const t = Date.now(); [{}, { dias: [] }, { dias: [{ fecha: t, tipo: 'Ciclismo', grupo: 'cardio', km: 90, min: 1 }] }].forEach((p) => { sano(G.porDeporte(p, t)); sano(G.sprint(p)); }); a.match(G.sprint({}), /Todavía sin registro/);
+test('por deporte: sin datos o con mucho, no se rompen', () => {
+  const t = Date.now(); [{}, { dias: [] }, { dias: [{ fecha: t, tipo: 'Ciclismo', grupo: 'cardio', km: 90, min: 1 }] }].forEach((p) => { sano(G.porDeporte(p, t)); });
 });

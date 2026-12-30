@@ -78,7 +78,7 @@ jobs:
         id: nombre
         run: |
           APK=$(ls android/app/build/outputs/apk/completa/release/*.apk | head -1)
-          NOMBRE="Orbita-4.1.1-$(TZ=America/Santiago date +%Y-%m-%d)-${GITHUB_RUN_NUMBER}-${FIRMA}.apk"
+          NOMBRE="Orbita-4.3-$(TZ=America/Santiago date +%Y-%m-%d)-${GITHUB_RUN_NUMBER}-${FIRMA}.apk"
           mkdir -p salida && cp "$APK" "salida/$NOMBRE"
           echo "NOMBRE=$NOMBRE" >> "$GITHUB_ENV"
           echo "nombre=$NOMBRE" >> "$GITHUB_OUTPUT"

@@ -69,7 +69,7 @@ test('si el celular no puede leer el sueño, se muestra el de la planilla', () =
 });
 test('Entreno ya no dibuja el sueño en el celular, y conserva todo lo demás', () => {
   const s = leer('vistas/ejercicio.js'); a.ok(!/Sueño'|<h2>Sueño|G\.sueno/.test(s)); a.match(s, /S\.hay \? '' : S\.delCerebro/);
-  const orden = ['<h2>Hoy', '<h2>Tu semana por deporte', '${ultimos(p.ultimos', '${camino(p)}', '${semana(sem', '<h2>Tus últimas 4 semanas', '${celular()}'].map((t) => s.lastIndexOf(t)); a.ok(orden[0] > 0); a.deepEqual(orden, orden.slice().sort((x, y) => x - y));
+  const orden = ['<h2>Hoy', '<h2>Tu semana por deporte', '${ultimos(p.ultimos', '${M.tarjeta(p.equipo)}', '${semana(sem', '<h2>Tus últimas 4 semanas', '${celular()}'].map((t) => s.lastIndexOf(t)); a.ok(orden[0] > 0); a.deepEqual(orden, orden.slice().sort((x, y) => x - y));
 });
 test('pegar la ficha: lee el texto del chat, no guarda sola y no se confunde con otra cosa', () => {
   const { S } = app(nativo()), f = S.deTexto('**Tipo de sangre:** Sin confirmar.\r\n- **Alergias:** polen: mucho\nRemedios que tomas: uno\ndos\nLesiones u operaciones: esguince, 2020\nContacto de emergencia: Ana Ejemplo, 9 0000 0000\nFonasa o isapre: particular\n\nCopia esto y pégalo.');

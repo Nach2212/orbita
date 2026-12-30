@@ -65,14 +65,6 @@
     return `<ul class="deportes">${sem[n - 1].deportes.map((x, j) => { const vs = sem.map((s) => s.deportes[j].km), max = Math.max(0.1, ...vs), [v, u] = D.distancia(x.clave, x.km), [a, ua] = D.distancia(x.clave, vs[n - 2]);
       return `<li class="d-${x.clave}"><span class="nom">${x.nombre}<small>la pasada: ${a} ${ua}</small></span><span class="cols">${vs.map((y, i) => `<i class="${i === n - 1 ? 'act' : ''}" style="height:${y ? Math.max(4, y / max * 36) : 2}px"></i>`).join('')}</span><b>${v}<i>${u}</i></b></li>`; }).join('')}</ul>`;
   }
-  // ---------- camino al sprint: tu más largo de cada deporte contra la carrera ----------
-  const SPRINT = { bici: 20, trote: 5, nado: 0.75 };
-  function sprint(p) {
-    const xs = p.dias || p.ultimos || [];
-    return `<ul class="grupos camino">${Object.keys(SPRINT).map((k) => { const m = Math.max(0, ...xs.filter((x) => D.claveDeporte(x) === k).map((x) => x.km || 0)), t = D.distancia(k, m).join(' '), r = D.distancia(k, SPRINT[k]).join(' ');
-      return `<li class="d-${k}"><b>${D.nombreDeporte(k)}</b><div class="medidor"><i style="width:${Math.min(100, m / SPRINT[k] * 100)}%"></i></div><p class="sub"><span>${m >= SPRINT[k] ? 'Ya la haces: ' + t : m ? 'Tu más largo: ' + t : 'Todavía sin registro'}</span><span>carrera: ${r}</span></p></li>`; }).join('')}</ul>`;
-  }
-
   // ---------- columnas: la última es la actual ----------
   function semanas(xs) {
     const s = xs.slice().reverse(), tope = Math.max(1, ...s.map((x) => x.km)), H = 96, paso = (W - 8) / s.length, ancho = Math.min(24, paso - 8), may = s.reduce((a, x, i) => (x.km > s[a].km ? i : a), 0);
@@ -203,5 +195,5 @@
     return `<svg class="mini-g" viewBox="0 0 100 40" aria-hidden="true">${vals.map((v, i) => `<rect class="col crece-y ${i === vals.length - 1 ? 'actual' : ''}" x="${n1(paso * (i + 0.5) - a / 2)}" y="${n1(39 - Math.max(1.5, v / max * 35))}" width="${n1(a)}" height="${n1(Math.max(1.5, v / max * 35))}" rx="2"/>`).join('')}</svg>`;
   }
 
-  window.OrbitaGraficos = { noche, pulso, pasos, porMes, porDeporte, sprint, dia, tiempo, semanas, sueno, meses, acumulado, medidor, barras, ruta, mes, etapas, chispa, columnitas, km };
+  window.OrbitaGraficos = { noche, pulso, pasos, porMes, porDeporte, dia, tiempo, semanas, sueno, meses, acumulado, medidor, barras, ruta, mes, etapas, chispa, columnitas, km };
 })();

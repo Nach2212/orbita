@@ -33,7 +33,7 @@ import org.json.JSONObject
  * Los avisos que antes mandaba ntfy (plan de entreno, K-PLER, prioridades…) llegan a la app nueva.
  * En cada ronda llegan junto con el resumen (o por avisos_pendientes, si el cerebro es de los de antes) → se muestra cada uno
  * UNA vez, aunque la ronda se repita → avisos_vistos.
- * Botones: solo los del plan (plan_responder). Cualquier otra acción que venga se ignora.
+ * Botones: solo plan_responder (el plan de entreno y la mantención de equipo). Cualquier otra acción que venga se ignora.
  * Con el teléfono bloqueado se ve solo "Aviso de Órbita", sin montos ni detalle.
  */
 object AvisosOrbita {
@@ -69,7 +69,7 @@ object AvisosOrbita {
     fun destino(a: Aviso): String = when {
         a.tema == "revision" || a.titulo.startsWith("Revisa tus datos") -> "revisar"
         a.tema == "plan" && a.titulo.startsWith("Dormiste") -> "ejercicio/salud"   // el sueño vive en Salud
-        a.tema == "plan" || a.tema == "respuesta" -> "ejercicio"
+        a.tema == "plan" || a.tema == "respuesta" || a.tema == "equipo" -> "ejercicio"
         a.tema == "plazo" -> "proyectos/fondos"
         a.tema == "ocio" || a.tema == "cierre" || a.tema == "mes" -> "finanzas"
         a.tema == "aire" || a.tema == "aparato" -> "casa"

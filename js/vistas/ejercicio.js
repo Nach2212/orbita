@@ -1,6 +1,6 @@
 // ÓRBITA · Ejercicio: hoy, tu semana por deporte, últimos entrenos y después el resto. El sueño y la pestaña Salud viven en salud.js.
 (function () {
-  const U = window.OrbitaUI, D = window.OrbitaDatos, A = window.OrbitaAcciones, G = window.OrbitaGraficos, S = window.OrbitaSalud;
+  const U = window.OrbitaUI, D = window.OrbitaDatos, A = window.OrbitaAcciones, G = window.OrbitaGraficos, S = window.OrbitaSalud, M = window.OrbitaEquipo;
   const km = (n) => String(Math.round(n * 10) / 10).replace('.', ',') + ' km';
 
   function cuando(ms, ahora) {
@@ -43,9 +43,6 @@
       ${e.ejercicio_error ? '<button class="enlace" data-ajustes>Abrir ajustes</button>' : ''}</section>`;
   }
 
-  // Opcional: para sacarla, borrar esta línea y su llamado más abajo.
-  const camino = (p) => `<section class="sec p-lila"><h2>Camino al sprint</h2>${G.sprint(p)}</section>`;
-
   window.OrbitaVistas.ejercicio = function (v, d) {
     const p = d.deporte, ahora = Date.now(), cabeza = `<header class="titulo"><h1>Ejercicio</h1>${p && p.ok && p.meta ? `<p>Meta: ${U.esc(p.meta)}</p>` : ''}</header>`;
     if (S.abierta()) return S.pintar(v, cabeza, p && p.sueno);
@@ -59,10 +56,10 @@
         <section class="sec"><h2>Hoy</h2>${cambio ? `<p class="destacado">${cambio.nombre} en vez de ${cambio.por}</p><p class="sub">Listo por hoy.</p>` : hoy ? `<p class="destacado">${U.esc(D.tituloCorto(hoy.titulo))}</p>${hoy.todoElDia ? '' : `<p class="sub">A las ${U.hora(hoy.inicio)}</p>`}` : `<p class="vacio">${sem && sem.listoHoy ? 'Listo por hoy.' : 'No queda entreno en tu calendario.'}</p>${sig ? `<p class="sub">Lo siguiente: ${U.esc(D.tituloCorto(sig.titulo))}, ${D.diaCorto(sig.inicio)} a las ${U.hora(sig.inicio)}</p>` : ''}`}</section>
         <section class="sec"><h2>Tu semana por deporte</h2>${G.porDeporte(p, ahora)}<p class="pie">Cada barra es una semana. La última es esta.</p></section>
       </div><div>${S.hay ? '' : S.delCerebro(p.sueno)}${ultimos(p.ultimos, ahora)}</div></div>
-      <div class="dos"><div>${camino(p)}${semana(sem, ahora, !!d.cambios)}</div>
+      <div class="dos"><div>${M.tarjeta(p.equipo)}${semana(sem, ahora, !!d.cambios)}</div>
       <section class="sec"><h2>Tus últimas 4 semanas</h2>${G.mes(dias, ahora)}</section></div>
       ${meta && largo ? `<section class="sec">${G.ruta(largo, meta)}</section>` : ''}
       ${celular()}`;
-    v.onclick = (e) => { if (A.tocarFalla(e)) return; if (e.target.closest('[data-ajustes]') && window.OrbitaNativo) { window.OrbitaNativo.ajustes(); return; } const h = e.target.closest('[data-hecho]'); if (h) { const i = Number(h.closest('[data-plan]').dataset.plan); return A.entrenoHecho(sem.entrenos.find((x) => x.inicio === i)); } const b = e.target.closest('[data-completar]'); if (b) A.completarEntreno(p.ultimos.find((x) => x.huella === b.dataset.completar), p.zonas); };
+    v.onclick = (e) => { if (A.tocarFalla(e) || M.tocar(e, p.equipo || [])) return; if (e.target.closest('[data-ajustes]') && window.OrbitaNativo) { window.OrbitaNativo.ajustes(); return; } const h = e.target.closest('[data-hecho]'); if (h) { const i = Number(h.closest('[data-plan]').dataset.plan); return A.entrenoHecho(sem.entrenos.find((x) => x.inicio === i)); } const b = e.target.closest('[data-completar]'); if (b) A.completarEntreno(p.ultimos.find((x) => x.huella === b.dataset.completar), p.zonas); };
   };
 })();
